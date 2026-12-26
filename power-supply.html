@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="German power supply: supply curve and renewable supply, actuals and model forecasts." />
+    <title>Power Supply — Arthur</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-26s" />
+    <link rel="stylesheet" href="power-market-model.css?v=2026-12-26s" />
+  </head>
+  <body>
+    <div class="custom-cursor" aria-hidden="true"></div>
+    <main class="page-shell model-page">
+      <header class="site-header model-header">
+        <a class="back-link" href="./">←&nbsp; Back to main page</a>
+        <p class="header-note" id="updated-on">LAST UPDATED: —</p>
+      </header>
+
+      <section class="model-intro" aria-labelledby="page-title">
+        <h1 id="page-title">Power<br />supply</h1>
+      </section>
+
+      <section class="chart-grid chart-grid--pair" id="supply-page" aria-label="Power supply charts">
+        <article class="chart-panel" id="curve-panel">
+          <div class="demand-toolbar">
+            <p class="eyebrow">SUPPLY CURVE / €/MWH</p>
+            <p class="moment-readout" id="moment-readout">—</p>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-loading" id="curve-status">Loading supply data…</div>
+            <svg id="curve-chart" role="img" aria-label="Supply curve at the selected moment"></svg>
+            <div class="chart-tip" hidden></div>
+          </div>
+          <label class="moment">
+            <span class="moment-label" id="moment-label">MOMENT</span>
+            <input type="range" id="moment-slider" min="0" max="0" step="1" value="0" aria-label="Choose the moment for the supply curve" />
+          </label>
+          <div class="legend" id="curve-legend" aria-label="Supply curve legend"></div>
+          <p class="supply-note" id="curve-note"></p>
+        </article>
+
+        <article class="chart-panel" id="res-panel">
+          <div class="demand-toolbar">
+            <p class="eyebrow">RENEWABLES / GW / UTC</p>
+            <div class="view-tabs" role="group" aria-label="Timeframe">
+              <button type="button" data-days="14" aria-pressed="false">2 WEEKS</button>
+              <button type="button" data-days="7" aria-pressed="false">1 WEEK</button>
+              <button type="button" data-days="2" aria-pressed="true">2 DAYS</button>
+              <button type="button" data-days="1" aria-pressed="false">1 DAY</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-loading" id="res-status">Loading supply data…</div>
+            <svg id="res-chart" role="img" aria-label="Renewable supply: actuals and selected forecasts"></svg>
+            <div class="chart-tip" hidden></div>
+          </div>
+          <label class="moment">
+            <span class="moment-label" id="window-label">—</span>
+            <input type="range" id="window-slider" min="0" max="0" step="1" value="0" aria-label="Move the time window" />
+          </label>
+          <div class="legend" id="res-legend" aria-label="Renewables chart legend"></div>
+          <p class="supply-note">SOLAR + WIND + BIOMASS &amp; HYDRO · CLICK THE CHART TO SET THE SUPPLY-CURVE MOMENT</p>
+        </article>
+
+        <article class="chart-panel chart-panel--wide" id="model-panel">
+          <div class="table-scroll">
+            <table class="model-table" id="model-table">
+              <thead>
+                <tr>
+                  <th scope="col">Renewables forecast</th>
+                  <th scope="col" title="Coefficient of determination">R²</th>
+                  <th scope="col" title="Mean absolute error">MAE</th>
+                  <th scope="col" title="Root mean squared error">RMSE</th>
+                  <th scope="col" title="Mean absolute percentage error">MAPE</th>
+                  <th scope="col" title="Mean forecast minus actual">Bias</th>
+                  <th scope="col" title="Intervals with both forecast and actual">N</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="supply-note" id="stats-note"></p>
+        </article>
+      </section>
+
+      <footer><span>© 2026 ARTHUR</span><span>SOURCE: BUNDESNETZAGENTUR | SMARD.DE · OPEN-METEO</span></footer>
+    </main>
+    <script src="cursor.js?v=2026-12-26s"></script>
+    <script src="power-supply.js?v=2026-12-26s"></script>
+  </body>
+</html>

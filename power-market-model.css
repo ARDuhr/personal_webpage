@@ -67,3 +67,19 @@
 @media (max-width: 600px) { #demand-panel .chart-wrap { height: 320px; } #demand-panel .moment-label { min-width: 0; } .demand-toolbar .view-tabs { min-width: 100%; } }
 .chart-tip .tip-row b { white-space: nowrap; }
 .model-table td:first-child { white-space: normal; }
+/* Supply page: supply curve and renewables side by side, model table below. */
+.chart-grid--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chart-grid--pair .chart-panel { min-height: 0; }
+.chart-panel--wide { grid-column: 1 / -1; }
+.moment-readout { margin: 0; padding: 7px 8px; border: 1px solid var(--ink); font-family: "DM Mono", monospace; font-size: .62rem; letter-spacing: .06em; white-space: nowrap; }
+#supply-page .chart-wrap { flex: none; height: clamp(320px, 50vh, 520px); min-height: 0; }
+#supply-page .chart-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; cursor: crosshair; }
+#supply-page .moment { display: flex; }
+#supply-page .moment-label { min-width: 0; flex: 0 1 auto; white-space: nowrap; }
+#supply-page .demand-toolbar { flex-wrap: nowrap; }
+#supply-page .demand-toolbar .eyebrow { white-space: nowrap; }
+#res-panel .demand-toolbar .view-tabs { min-width: 0; flex: 0 1 300px; }
+#res-panel .view-tabs button { padding-inline: 4px; white-space: nowrap; }
+#model-panel .table-scroll { border-top: 0; }
+@media (max-width: 960px) { .chart-grid--pair { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { #supply-page .chart-wrap { height: 300px; } #supply-page .demand-toolbar { flex-wrap: wrap; } #res-panel .demand-toolbar .view-tabs { flex-basis: 100%; } }
