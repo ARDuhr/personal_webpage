@@ -27,6 +27,7 @@
   // RES SUPPLY view: total renewables (solar + wind + biomass & hydro).
   const RES_SERIES = {
     actual: { label: 'Actual', color: '#111', dash: 'none' },
+    weather_trend: { label: 'Weather + Trend', color: '#6250d6', dash: 'none' },
     level_seasonality_trend: { label: 'Level Seasonality Trend', color: '#d64027', dash: 'none' },
     smard_day_ahead: { label: 'SMARD day-ahead', color: '#2a78d6', dash: '5 4' },
   };
