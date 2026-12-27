@@ -62,7 +62,7 @@
     return item;
   }
 
-  // series: [{ map, color, dashed, width }]; scale: { factor, unit, zero }
+  // series: [{ map, color, dashed, width, actual }] (actual: ends the shading-free part); scale: { factor, unit, zero }
   function drawChart(svg, series, scale) {
     const from = tomorrow + DAY - span * DAY, to = tomorrow + DAY;
     const points = series.map((s) => ({ ...s, pts: [...s.map].filter(([t]) => t >= from && t < to).sort((a, b) => a[0] - b[0]) }));
@@ -78,6 +78,12 @@
     const x = (t) => left + ((t - from) / (to - from)) * (width - left - right);
     const y = (v) => top + (1 - (v - lo) / Math.max(hi - lo, 1e-9)) * (height - top - bottom);
     svg.replaceChildren();
+    // Forecast period (after the last actual) shaded, as on the detail pages.
+    const lastActual = Math.max(...(series.find((s) => s.actual)?.map.keys() || []));
+    if (lastActual < to) {
+      const xs = Math.max(left, x(lastActual));
+      svg.append(el('rect', { x: xs, y: top, width: width - right - xs, height: height - top - bottom, fill: '#efefeb' }));
+    }
 
     for (let v = lo; v <= hi + step / 2; v += step) {
       svg.append(el('line', { x1: left, x2: width - right, y1: y(v), y2: y(v), stroke: Math.abs(v) < step / 2 && scale.zero ? '#9a9a96' : '#d2d2ce', 'stroke-width': '1' }));
@@ -93,10 +99,10 @@
       svg.append(text(centre, height - 8, stamp(d), 'middle'));
       limit = centre - 19 - 8;
     }
-    if (tomorrow > from) {
-      svg.append(el('line', { x1: x(tomorrow), x2: x(tomorrow), y1: top, y2: height - bottom, stroke: '#9a9a96', 'stroke-dasharray': '3 3' }));
-      const nearEnd = x(tomorrow) + 62 > width - right;
-      svg.append(text(x(tomorrow) + (nearEnd ? -5 : 5), top + 9, 'TOMORROW', nearEnd ? 'end' : 'start'));
+    if (lastActual >= from && lastActual <= to) {
+      svg.append(el('line', { x1: x(lastActual), x2: x(lastActual), y1: top, y2: height - bottom, stroke: '#171717', 'stroke-dasharray': '2 3' }));
+      const nearEnd = x(lastActual) + 80 > width - right;
+      svg.append(text(x(lastActual) + (nearEnd ? -5 : 5), top + 9, 'LAST ACTUAL', nearEnd ? 'end' : 'start'));
     }
     points.forEach((s) => {
       const d = s.pts.map(([t, v], i) => `${!i || t - s.pts[i - 1][0] > STEP ? 'M' : 'L'}${x(t).toFixed(1)},${y(v / scale.factor).toFixed(1)}`).join(' ');
@@ -139,7 +145,7 @@
     $('#demand-legend').replaceChildren(legendItem('#111', false, 'Actual demand'));
     const p = panel($('#demand-chart'), $('#chart-status'), () => {
       const series = selected().map((k) => { const [, , color] = DEMAND.find(([m]) => m === k); return { map: maps[k], color, dashed: k === BENCHMARK }; });
-      drawChart($('#demand-chart'), [...series, { map: actual, color: '#111', width: '1.35' }], { factor: 1000, unit: 'GW' });
+      drawChart($('#demand-chart'), [...series, { map: actual, color: '#111', width: '1.35', actual: true }], { factor: 1000, unit: 'GW' });
     });
     const selected = modelChoices($('#demand-model-choices'), models, SHOWN.demand, () => p.draw());
   }
@@ -153,7 +159,7 @@
     $('#supply-legend').replaceChildren(legendItem('#111', false, 'Actual renewables'));
     const p = panel($('#supply-chart'), $('#supply-status'), () => {
       const series = selected().map((k) => { const [, , color] = RENEWABLES.find(([m]) => m === k); return { map: maps[k], color, dashed: k === BENCHMARK }; });
-      drawChart($('#supply-chart'), [...series, { map: actual, color: '#111', width: '1.35' }], { factor: 1000, unit: 'GW', zero: true });
+      drawChart($('#supply-chart'), [...series, { map: actual, color: '#111', width: '1.35', actual: true }], { factor: 1000, unit: 'GW', zero: true });
       $('#supply-note').textContent = `SOLAR + WIND + BIOMASS & HYDRO · ACTUALS FROM SMARD, TO ${stamp(Date.parse(sup.actual_end)).toUpperCase()} (PUBLISHED WITH ABOUT 2 DAYS' DELAY)`;
     });
     const selected = modelChoices($('#supply-model-choices'), models, SHOWN.supply, () => p.draw());
@@ -187,7 +193,7 @@
       label: 'SMARD demand × SMARD wind & solar' });
     $('#price-legend').replaceChildren(legendItem('#111', false, 'Actual day-ahead price'), ...forecasts.map((f) => legendItem(f.color, f.dashed, f.label)));
     $('#price-note').textContent = 'FORECAST = DEMAND FORECAST MINUS WIND & SOLAR FORECAST, PRICED ON THE FITTED SUPPLY CURVE (SHAPE FROM 28 DAYS, LEVEL FROM THE LAST 3) · SMARD WIND & SOLAR ONLY REACH TODAY · ALL MODEL PAIRS ON THE PRICE PAGE';
-    panel($('#price-chart'), $('#price-status'), () => drawChart($('#price-chart'), [...forecasts, { map: actual, color: '#111', width: '1.35' }], { factor: 1, unit: '€', zero: true }));
+    panel($('#price-chart'), $('#price-status'), () => drawChart($('#price-chart'), [...forecasts, { map: actual, color: '#111', width: '1.35', actual: true }], { factor: 1, unit: '€', zero: true }));
   }
 
   // ---- timeframe ----
