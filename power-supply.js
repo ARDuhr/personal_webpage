@@ -449,7 +449,7 @@
     if (!grid) return;
     const c = size(curve), r = size(resc);
     if (`${c.w}x${c.h}` !== lastSize.curve || `${r.w}x${r.h}` !== lastSize.res) drawAll();
-  }).observe(document.querySelector('#supply-page'));
+  }).observe(document.querySelector('.pair-page'));
 
   Promise.all(DATA_URLS.map((url) => fetch(url, { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(`Could not load data (${r.status})`); return r.json(); })))

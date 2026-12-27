@@ -72,17 +72,17 @@
 .chart-grid--pair .chart-panel { min-height: 0; }
 .chart-panel--wide { grid-column: 1 / -1; }
 .moment-readout { margin: 0; padding: 7px 8px; border: 1px solid var(--ink); font-family: "DM Mono", monospace; font-size: .62rem; letter-spacing: .06em; white-space: nowrap; }
-#supply-page .chart-wrap { flex: none; height: clamp(320px, 50vh, 520px); min-height: 0; }
-#supply-page .chart-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; cursor: crosshair; }
-#supply-page .moment { display: flex; }
-#supply-page .moment-label { min-width: 0; flex: 0 1 auto; white-space: nowrap; }
-#supply-page .demand-toolbar { flex-wrap: nowrap; }
-#supply-page .demand-toolbar .eyebrow { white-space: nowrap; }
-#res-panel .demand-toolbar .view-tabs { min-width: 0; flex: 0 1 300px; }
-#res-panel .view-tabs button { padding-inline: 4px; white-space: nowrap; }
+.pair-page .chart-wrap { flex: none; height: clamp(320px, 50vh, 520px); min-height: 0; }
+.pair-page .chart-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; cursor: crosshair; }
+.pair-page .moment { display: flex; }
+.pair-page .moment-label { min-width: 0; flex: 0 1 auto; white-space: nowrap; }
+.pair-page .demand-toolbar { flex-wrap: nowrap; }
+.pair-page .demand-toolbar .eyebrow { white-space: nowrap; }
+.pair-page .demand-toolbar .view-tabs { min-width: 0; flex: 0 1 300px; }
+.pair-page .demand-toolbar .view-tabs button { padding-inline: 4px; white-space: nowrap; }
 #model-panel .table-scroll { border-top: 0; }
 @media (max-width: 960px) { .chart-grid--pair { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { #supply-page .chart-wrap { height: 300px; } #supply-page .demand-toolbar { flex-wrap: wrap; } #res-panel .demand-toolbar .view-tabs { flex-basis: 100%; } }
+@media (max-width: 600px) { .pair-page .chart-wrap { height: 300px; } .pair-page .demand-toolbar { flex-wrap: wrap; } .pair-page .demand-toolbar .view-tabs { flex-basis: 100%; } }
 /* Accuracy switch above the forecast tables. */
 .score-toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0 10px; border-top: 1px solid #b8b8b4; }
 #model-panel .score-toolbar { padding-top: 0; border-top: 0; }
@@ -90,3 +90,14 @@
 .score-toolbar .view-tabs { margin: 0; flex: 0 1 300px; }
 .score-toolbar .view-tabs button { padding-inline: 4px; white-space: nowrap; }
 .score-toolbar + .table-scroll { border-top: 0; }
+/* Price page: demand x renewables picker. */
+.combo-matrix th, .combo-matrix td { text-align: center; }
+.combo-matrix th:first-child, .combo-matrix td:first-child { text-align: left; }
+.combo-matrix thead th { vertical-align: bottom; white-space: normal; min-width: 92px; }
+.combo-matrix tbody th { padding: 7px 10px 7px 0; border-top: 1px solid #e3e3df; color: var(--ink); font-size: .68rem; font-weight: 400; letter-spacing: .025em; text-align: left; text-transform: none; white-space: normal; }
+.combo-cell { display: inline-flex; gap: 6px; align-items: center; justify-content: center; cursor: pointer; }
+.combo-cell input { width: 14px; height: 14px; margin: 0; accent-color: var(--black); }
+.combo-cell .swatch { width: 10px; height: 10px; border-radius: 50%; background: transparent; }
+.combo-cell .mae { min-width: 44px; text-align: left; font-variant-numeric: tabular-nums; }
+.combo-cell.is-best .mae { font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.benchmark-choice { margin: 10px 0 14px; font-family: "DM Mono", monospace; font-size: .68rem; letter-spacing: .025em; }

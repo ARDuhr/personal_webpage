@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="German day-ahead power price: actuals and price forecasts from demand and renewables models." />
+    <title>Power Price — Arthur</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-27r" />
+    <link rel="stylesheet" href="power-market-model.css?v=2026-12-27r" />
+  </head>
+  <body>
+    <div class="custom-cursor" aria-hidden="true"></div>
+    <main class="page-shell model-page">
+      <header class="site-header model-header">
+        <a class="back-link" href="./">←&nbsp; Back to main page</a>
+        <p class="header-note" id="updated-on">LAST UPDATED: —</p>
+      </header>
+
+      <section class="model-intro" aria-labelledby="page-title">
+        <h1 id="page-title">Power<br />price</h1>
+      </section>
+
+      <section class="chart-grid chart-grid--pair pair-page" aria-label="Power price charts">
+        <article class="chart-panel" id="curve-panel">
+          <div class="demand-toolbar">
+            <p class="eyebrow">SUPPLY CURVE / €/MWH</p>
+            <p class="moment-readout" id="moment-readout">—</p>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-loading" id="curve-status">Loading price data…</div>
+            <svg id="curve-chart" role="img" aria-label="Fitted supply curve with the selected moment"></svg>
+            <div class="chart-tip" hidden></div>
+          </div>
+          <label class="moment">
+            <span class="moment-label" id="moment-label">MOMENT</span>
+            <input type="range" id="moment-slider" min="0" max="0" step="1" value="0" aria-label="Choose the moment for the supply curve" />
+          </label>
+          <div class="legend" id="curve-legend" aria-label="Supply curve legend"></div>
+          <p class="supply-note" id="curve-note"></p>
+        </article>
+
+        <article class="chart-panel" id="price-panel">
+          <div class="demand-toolbar">
+            <p class="eyebrow">DAY-AHEAD PRICE / €/MWH / UTC</p>
+            <div class="view-tabs" role="group" aria-label="Timeframe">
+              <button type="button" data-days="14" aria-pressed="false">2 WEEKS</button>
+              <button type="button" data-days="7" aria-pressed="false">1 WEEK</button>
+              <button type="button" data-days="2" aria-pressed="true">2 DAYS</button>
+              <button type="button" data-days="1" aria-pressed="false">1 DAY</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-loading" id="price-status">Loading price data…</div>
+            <svg id="price-chart" role="img" aria-label="Day-ahead price: actuals and selected forecasts"></svg>
+            <div class="chart-tip" hidden></div>
+          </div>
+          <label class="moment">
+            <span class="moment-label" id="window-label">—</span>
+            <input type="range" id="window-slider" min="0" max="0" step="1" value="0" aria-label="Move the time window" />
+          </label>
+          <div class="legend" id="price-legend" aria-label="Price chart legend"></div>
+          <p class="supply-note">LIVE FORECASTS AS ISSUED · CLICK THE CHART TO SET THE SUPPLY-CURVE MOMENT</p>
+        </article>
+
+        <article class="chart-panel chart-panel--wide" id="model-panel">
+          <div class="score-toolbar">
+            <p class="eyebrow">PRICE FORECAST = SUPPLY CURVE (DEMAND − WIND − SOLAR) · PICK DEMAND × RENEWABLES MODELS</p>
+            <div class="view-tabs score-tabs" role="group" aria-label="Accuracy shown">
+              <button type="button" data-scores="live" aria-pressed="false">LIVE FORECASTS</button>
+              <button type="button" data-scores="backtest" aria-pressed="true">BACKTEST</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="model-table combo-matrix" id="combo-matrix">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <label class="model-choice benchmark-choice">
+            <input type="checkbox" id="persistence-choice" checked />
+            <span class="legend-line is-dashed" style="--line:#b4b4ae"></span>Benchmark: price persistence (same time one day earlier)
+          </label>
+          <div class="table-scroll">
+            <table class="model-table" id="model-table">
+              <thead>
+                <tr>
+                  <th scope="col">Price forecast (demand × renewables)</th>
+                  <th scope="col" title="Coefficient of determination">R²</th>
+                  <th scope="col" title="Mean absolute error">MAE</th>
+                  <th scope="col" title="Root mean squared error">RMSE</th>
+                  <th scope="col" title="Mean forecast minus actual">Bias</th>
+                  <th scope="col" title="Intervals with both forecast and actual">N</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="supply-note" id="stats-note"></p>
+        </article>
+      </section>
+
+      <footer><span>© 2026 ARTHUR</span><span>SOURCE: BUNDESNETZAGENTUR | SMARD.DE · OPEN-METEO</span></footer>
+    </main>
+    <script src="cursor.js?v=2026-12-27r"></script>
+    <script src="power-price.js?v=2026-12-27r"></script>
+  </body>
+</html>
