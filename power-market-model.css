@@ -126,3 +126,14 @@
 .chart-grid--overview .chart-wrap { flex: none; height: 320px; min-height: 0; }
 .chart-grid--overview .chart-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; }
 @media (max-width: 600px) { .chart-grid--overview .chart-wrap { height: 260px; } }
+/* Wide tables on narrow screens: row labels stay put while the rest scrolls sideways,
+   and a shadow at the edge shows there is more to swipe to. */
+.table-scroll {
+  background:
+    linear-gradient(to left, var(--off-white) 30%, rgba(246, 246, 243, 0)) right / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .16), rgba(0, 0, 0, 0)) right / 12px 100% no-repeat scroll;
+}
+@media (max-width: 600px) {
+  .model-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--off-white); box-shadow: 1px 0 0 #e3e3df; }
+  .model-table td:first-child, .combo-matrix tbody th { min-width: 118px; max-width: 150px; }
+}
