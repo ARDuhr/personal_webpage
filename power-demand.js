@@ -1,5 +1,5 @@
 (() => {
-  const SNAPSHOT_URL = 'data/demand-dashboard.json?v=48h-timestamp';
+  const DATA_URL = 'data/demand.json';
   const HOUR = 3600e3, DAY = 24 * HOUR, STEP = 15 * 60e3;
   // Most complex first; the benchmark last, in light grey. Unknown future models go in between.
   const LABELS = {
@@ -29,10 +29,13 @@
   const legend = panel.querySelector('#demand-legend');
   const tbody = panel.querySelector('#model-table tbody');
   const statsNote = panel.querySelector('#stats-note');
+  const scoreTabs = [...panel.querySelectorAll('.score-tabs button')];
 
   let actual;          // { start, values: Float64Array (MW, NaN = missing), end }
   let models = [];     // { key, label, color, dashed, map: Map(time -> MW), first, last, stats }
   let days = 2;
+  let backtest = null;  // precomputed backtest accuracy from the export
+  let scoreMode = 'live';
   let lastSize = '';
 
   const el = (tag, attrs = {}) => {
@@ -62,9 +65,16 @@
     while (lastIndex > 0 && Number.isNaN(values[lastIndex])) lastIndex -= 1;
     actual = { start, values, end: start + lastIndex * STEP };
 
-    models = Object.entries(data.forecasts || {}).map(([key, points]) => ({
-      key, label: LABELS[key] || label(key), map: new Map(points.map((p) => [Date.parse(p.timestamp), p.load_mw])),
+    // Each forecast is a regular 15-minute block { start, values_mw } with nulls for gaps.
+    const toMap = (block) => {
+      const map = new Map(), t0 = Date.parse(block.start);
+      block.values_mw.forEach((v, i) => { if (v != null) map.set(t0 + i * STEP, v); });
+      return map;
+    };
+    models = Object.entries(data.forecasts || {}).map(([key, block]) => ({
+      key, label: LABELS[key] || label(key), map: toMap(block),
     }));
+    backtest = data.backtest || null;
     // Benchmark: the same quarter-hour one week earlier.
     const firstModelTime = Math.min(...models.flatMap((m) => [...m.map.keys()]), actual.end - 28 * DAY);
     const naive = new Map();
@@ -91,6 +101,7 @@
   // numbers are comparable. A forecast with no past intervals yet (a new model) does
   // not narrow the window; untick a forecast with a short history to widen it.
   function scoreModels() {
+    if (scoreMode === 'backtest') return showBacktest();
     const scorable = (m) => [...m.map.keys()].some((t) => t <= actual.end && Number.isFinite(actualAt(t)));
     const ticked = models.filter((m) => m.selected && scorable(m));
     const base = ticked.length ? ticked : models.filter(scorable);
@@ -103,13 +114,25 @@
     statsNote.textContent = common.length
       ? `ACCURACY OVER ${fmt(common[0], false)} – ${fmt(common.at(-1), false)} · SAME ${common.length.toLocaleString('en-GB')} INTERVALS FOR EVERY TICKED FORECAST WITH PAST DATA (– = NO PAST FORECASTS YET) · LATEST FORECAST ISSUED BEFORE EACH INTERVAL · SEASONAL NAIVE = SAME TIME ONE WEEK EARLIER · SMARD = DAY-AHEAD LOAD FORECAST OF THE GERMAN TSOS`
       : 'NO OVERLAP OF FORECASTS AND ACTUALS YET';
+    fillRows((m) => m.stats);
+  }
+
+  // Each model's latest backtest (trained only on data before the window), scored
+  // on the intervals all models share. Precomputed by the export; ticking does not change it.
+  function showBacktest() {
+    statsNote.textContent = backtest
+      ? `BACKTEST OVER ${fmt(Date.parse(backtest.start), false)} – ${fmt(Date.parse(backtest.end), false)} · EACH MODEL TRAINED ONLY ON DATA BEFORE THE WINDOW · WEATHER MODELS USE ARCHIVED WEATHER FORECASTS, NOT OBSERVATIONS · SAME ${backtest.scores[Object.keys(backtest.scores)[0]].n.toLocaleString('en-GB')} INTERVALS FOR EVERY ROW · SMARD = PUBLISHED DAY-AHEAD FORECAST · SEASONAL NAIVE = SAME TIME ONE WEEK EARLIER`
+      : 'NO BACKTEST AVAILABLE YET';
+    fillRows((m) => backtest?.scores[m.key] || null);
+  }
+
+  function fillRows(statsOf) {
     tbody.querySelectorAll('tr').forEach((row, i) => {
-      const st = models[i].stats;
-      const cells = [...row.children].slice(1);
+      const st = statsOf(models[i]);
       const texts = st
         ? [st.r2.toFixed(3), gw(st.mae), gw(st.rmse), `${st.mape.toFixed(1)}%`, `${st.bias >= 0 ? '+' : '−'}${gw(Math.abs(st.bias))}`, st.n.toLocaleString('en-GB')]
         : ['–', '–', '–', '–', '–', '0'];
-      cells.forEach((td, j) => { td.textContent = texts[j]; });
+      [...row.children].slice(1).forEach((td, j) => { td.textContent = texts[j]; });
     });
   }
 
@@ -271,9 +294,14 @@
     draw();
   }));
   slider.addEventListener('input', draw);
+  scoreTabs.forEach((tab) => tab.addEventListener('click', () => {
+    scoreMode = tab.dataset.scores;
+    scoreTabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
+    if (actual) scoreModels();
+  }));
   new ResizeObserver(() => { const { w, h } = size(); if (`${w}x${h}` !== lastSize) draw(); }).observe(wrap);
 
-  fetch(SNAPSHOT_URL, { cache: 'no-cache' })
+  fetch(DATA_URL, { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(`Could not load data (${r.status})`); return r.json(); })
     .then((data) => {
       if (!data.actuals?.values_mw?.length) throw new Error('The snapshot contains no demand data.');

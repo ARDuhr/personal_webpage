@@ -308,9 +308,12 @@
   slider.addEventListener('input', () => { select(Number(slider.value)); render(); });
   new ResizeObserver(() => { if (s && `${wrap.clientWidth}x${wrap.clientHeight}` !== lastSize) render(); }).observe(wrap);
 
-  fetch('data/demand-dashboard.json?v=48h-timestamp', { cache: 'no-cache' })
-    .then((response) => { if (!response.ok) throw new Error(`Could not load data (${response.status})`); return response.json(); })
-    .then((dashboard) => {
+  const load = (url) => fetch(url, { cache: 'no-cache' })
+    .then((response) => { if (!response.ok) throw new Error(`Could not load data (${response.status})`); return response.json(); });
+  Promise.all([load('data/demand.json'), load('data/supply.json')])
+    .then(([demand, supply]) => {
+      // Same shape as before the data was split: forecasts as point lists, supply attached.
+      const dashboard = { ...demand, supply, forecasts: Object.fromEntries(Object.entries(demand.forecasts || {}).map(([name, b]) => [name, b.values_mw.flatMap((v, i) => (v == null ? [] : [{ timestamp: new Date(Date.parse(b.start) + i * 900e3).toISOString(), load_mw: v }]))])) };
       if (!dashboard.supply) throw new Error('No supply data yet');
       s = prepare(dashboard);
       slider.max = s.points.length - 1;

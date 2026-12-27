@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=2026-12-26s" />
-    <link rel="stylesheet" href="power-market-model.css?v=2026-12-26s" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-27a" />
+    <link rel="stylesheet" href="power-market-model.css?v=2026-12-27a" />
   </head>
   <body>
     <div class="custom-cursor" aria-hidden="true"></div>
@@ -66,6 +66,13 @@
         </article>
 
         <article class="chart-panel chart-panel--wide" id="model-panel">
+          <div class="score-toolbar">
+            <p class="eyebrow">ACCURACY</p>
+            <div class="view-tabs score-tabs" role="group" aria-label="Accuracy shown">
+              <button type="button" data-scores="live" aria-pressed="true">LIVE FORECASTS</button>
+              <button type="button" data-scores="backtest" aria-pressed="false">BACKTEST</button>
+            </div>
+          </div>
           <div class="table-scroll">
             <table class="model-table" id="model-table">
               <thead>
@@ -88,7 +95,7 @@
 
       <footer><span>© 2026 ARTHUR</span><span>SOURCE: BUNDESNETZAGENTUR | SMARD.DE · OPEN-METEO</span></footer>
     </main>
-    <script src="cursor.js?v=2026-12-26s"></script>
-    <script src="power-supply.js?v=2026-12-26s"></script>
+    <script src="cursor.js?v=2026-12-27a"></script>
+    <script src="power-supply.js?v=2026-12-27a"></script>
   </body>
 </html>

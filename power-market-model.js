@@ -1,4 +1,4 @@
-const snapshotUrl = 'data/demand-dashboard.json?v=48h-timestamp';
+const snapshotUrl = 'data/demand.json';
 const chart = document.querySelector('#demand-chart');
 const statusText = document.querySelector('#chart-status');
 const modelChoices = document.querySelector('#demand-model-choices');
@@ -118,6 +118,8 @@ async function loadDashboard() {
     const response = await fetch(snapshotUrl, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Could not load data (${response.status})`);
     dashboard = await response.json();
+    // Forecasts arrive as 15-minute blocks { start, values_mw }; this page uses point lists.
+    dashboard.forecasts = Object.fromEntries(Object.entries(dashboard.forecasts || {}).map(([name, b]) => [name, b.values_mw.flatMap((v, i) => (v == null ? [] : [{ timestamp: new Date(Date.parse(b.start) + i * 900e3).toISOString(), load_mw: v }]))]));
     if (!dashboard.actuals?.values_mw?.length) throw new Error('The dashboard snapshot contains no demand data.');
     prepareControls();
     drawChart();

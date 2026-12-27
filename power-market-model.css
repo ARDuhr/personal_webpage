@@ -83,3 +83,10 @@
 #model-panel .table-scroll { border-top: 0; }
 @media (max-width: 960px) { .chart-grid--pair { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { #supply-page .chart-wrap { height: 300px; } #supply-page .demand-toolbar { flex-wrap: wrap; } #res-panel .demand-toolbar .view-tabs { flex-basis: 100%; } }
+/* Accuracy switch above the forecast tables. */
+.score-toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0 10px; border-top: 1px solid #b8b8b4; }
+#model-panel .score-toolbar { padding-top: 0; border-top: 0; }
+.score-toolbar .eyebrow { margin: 0; font-size: .66rem; }
+.score-toolbar .view-tabs { margin: 0; flex: 0 1 300px; }
+.score-toolbar .view-tabs button { padding-inline: 4px; white-space: nowrap; }
+.score-toolbar + .table-scroll { border-top: 0; }

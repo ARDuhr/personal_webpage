@@ -3,7 +3,7 @@
 // Generation data: SMARD (DE-LU). Capacities and costs of dispatchable plants are
 // illustrative assumptions, so the implied price is illustrative too.
 (() => {
-  const SNAPSHOT_URL = 'data/demand-dashboard.json?v=48h-timestamp';
+  const DATA_URLS = ['data/supply.json', 'data/demand.json'];
   const HOUR = 3600e3, DAY = 24 * HOUR, STEP = 15 * 60e3;
   const ns = 'http://www.w3.org/2000/svg';
 
@@ -57,12 +57,15 @@
   const resLegend = $('#res-legend');
   const tbody = $('#model-table tbody');
   const statsNote = $('#stats-note');
+  const scoreTabs = [...document.querySelectorAll('.score-tabs button')];
 
   let grid;            // { start, n, actualEnd } of the supply series (UTC ms)
   let actual;          // { total: Float64Array, cats: { solar, wind, bio_hydro } } MW, NaN = missing
   let models = [];     // { key, label, color, dashed, total, cats, first, last, selected, stats }
   let demand;          // { start, values, end, forecast: Map, forecastLabel }
   let days = 2;
+  let backtest = null;  // precomputed backtest accuracy from the export
+  let scoreMode = 'live';
   let moment;          // UTC ms of the supply-curve moment
   const lastSize = { curve: '', res: '' };
 
@@ -85,10 +88,18 @@
   const index = (t) => Math.round((t - grid.start) / STEP);
   const at = (arr, t) => { const i = index(t); return i >= 0 && i < arr.length ? arr[i] : NaN; };
   const timeOf = (i) => grid.start + i * STEP;
+  // A regular 15-minute block { start, values_mw } (nulls for gaps) as Map(time -> MW).
+  const blockMap = (block) => {
+    const map = new Map();
+    if (!block) return map;
+    const t0 = Date.parse(block.start);
+    block.values_mw.forEach((v, i) => { if (v != null) map.set(t0 + i * STEP, v); });
+    return map;
+  };
 
-  function prepare(data) {
-    const sup = data.supply;
+  function prepare(sup, data) {
     const res = sup.res || {};
+    backtest = sup.backtest || null;
     grid = { start: Date.parse(sup.start), n: (res.actual_mw || []).length, actualEnd: Date.parse(sup.actual_end) };
     actual = {
       total: toArray(res.actual_mw),
@@ -125,13 +136,14 @@
     const forecastKey = DEMAND_ORDER.find((k) => data.forecasts?.[k]?.length) || Object.keys(data.forecasts || {})[0];
     demand = {
       start: Date.parse(d.start), values, end: Date.parse(d.start) + last * STEP,
-      forecast: new Map((data.forecasts?.[forecastKey] || []).map((p) => [Date.parse(p.timestamp), p.load_mw])),
+      forecast: blockMap(data.forecasts?.[forecastKey]),
     };
     moment = grid.actualEnd;
   }
 
   // ---- Model table (same scoring rule as the demand page) ----
   function scoreModels() {
+    if (scoreMode === 'backtest') return showBacktest();
     const past = (i) => timeOf(i) <= grid.actualEnd && Number.isFinite(actual.total[i]);
     const scorable = (m) => m.total.some((v, i) => Number.isFinite(v) && past(i));
     const ticked = models.filter((m) => m.selected && scorable(m));
@@ -145,8 +157,21 @@
     statsNote.textContent = common.length
       ? `ACCURACY OVER ${fmt(timeOf(common[0]), false)} – ${fmt(timeOf(common.at(-1)), false)} · SAME ${common.length.toLocaleString('en-GB')} INTERVALS FOR EVERY TICKED FORECAST WITH PAST DATA (– = NO PAST FORECASTS YET) · LATEST FORECAST ISSUED BEFORE EACH INTERVAL · PERSISTENCE = SAME TIME ONE DAY EARLIER · SMARD = DAY-AHEAD WIND & SOLAR FORECAST OF THE GERMAN TSOS, BIOMASS & HYDRO FROM ONE DAY EARLIER`
       : 'NO OVERLAP OF FORECASTS AND ACTUALS YET';
+    fillRows((m) => m.stats);
+  }
+
+  // Each model's latest backtest (trained only on data before the window), scored
+  // on the intervals all models share. Precomputed by the export; ticking does not change it.
+  function showBacktest() {
+    statsNote.textContent = backtest
+      ? `BACKTEST OVER ${fmt(Date.parse(backtest.start), false)} – ${fmt(Date.parse(backtest.end), false)} · EACH MODEL TRAINED ONLY ON DATA BEFORE THE WINDOW · WEATHER MODELS USE ARCHIVED WEATHER FORECASTS, NOT OBSERVATIONS · SAME ${backtest.scores[Object.keys(backtest.scores)[0]].n.toLocaleString('en-GB')} INTERVALS FOR EVERY ROW · SMARD = PUBLISHED DAY-AHEAD WIND & SOLAR FORECAST, BIOMASS & HYDRO FROM ONE DAY EARLIER · PERSISTENCE = SAME TIME ONE DAY EARLIER`
+      : 'NO BACKTEST AVAILABLE YET';
+    fillRows((m) => backtest?.scores[m.key] || null);
+  }
+
+  function fillRows(statsOf) {
     tbody.querySelectorAll('tr').forEach((row, i) => {
-      const st = models[i].stats;
+      const st = statsOf(models[i]);
       const texts = st
         ? [st.r2.toFixed(3), gw(st.mae), gw(st.rmse), `${st.mape.toFixed(1)}%`, `${st.bias >= 0 ? '+' : '−'}${gw(Math.abs(st.bias))}`, st.n.toLocaleString('en-GB')]
         : ['–', '–', '–', '–', '–', '0'];
@@ -414,6 +439,11 @@
     drawAll();
   }));
   windowSlider.addEventListener('input', drawAll);
+  scoreTabs.forEach((tab) => tab.addEventListener('click', () => {
+    scoreMode = tab.dataset.scores;
+    scoreTabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
+    if (grid) scoreModels();
+  }));
   momentSlider.addEventListener('input', () => { moment = timeOf(Number(momentSlider.value)); drawAll(); });
   new ResizeObserver(() => {
     if (!grid) return;
@@ -421,18 +451,18 @@
     if (`${c.w}x${c.h}` !== lastSize.curve || `${r.w}x${r.h}` !== lastSize.res) drawAll();
   }).observe(document.querySelector('#supply-page'));
 
-  fetch(SNAPSHOT_URL, { cache: 'no-cache' })
-    .then((r) => { if (!r.ok) throw new Error(`Could not load data (${r.status})`); return r.json(); })
-    .then((data) => {
-      if (!data.supply?.res?.actual_mw?.length) throw new Error('The snapshot contains no supply data.');
-      prepare(data);
+  Promise.all(DATA_URLS.map((url) => fetch(url, { cache: 'no-cache' })
+    .then((r) => { if (!r.ok) throw new Error(`Could not load data (${r.status})`); return r.json(); })))
+    .then(([sup, data]) => {
+      if (!sup.res?.actual_mw?.length) throw new Error('The data contains no supply data.');
+      prepare(sup, data);
       momentSlider.max = grid.n - 1;
       setMoment(moment);
       buildTable();
       scoreModels();
       updateSlider();
       drawAll();
-      $('#updated-on').textContent = `LAST UPDATED: ${fmt(Date.parse(data.generated_at), false)} ${new Date(data.generated_at).getUTCFullYear()}`;
+      $('#updated-on').textContent = `LAST UPDATED: ${fmt(Date.parse(sup.generated_at), false)} ${new Date(sup.generated_at).getUTCFullYear()}`;
     })
     .catch((error) => {
       [curve.status, resc.status].forEach((s) => { s.textContent = `Data unavailable — ${error.message}`; });
