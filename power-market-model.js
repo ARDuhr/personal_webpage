@@ -6,7 +6,18 @@ const legend = document.querySelector('#demand-legend');
 const updatedText = document.querySelector('#snapshot-updated');
 const dataWindow = document.querySelector('#data-window');
 const ns = 'http://www.w3.org/2000/svg';
-const palette = ['#d64027', '#1b69a5', '#6b3fa0', '#0c7d5a', '#a6611a'];
+// Same names, order and colours as the demand page; the TSOs' forecast is the dashed benchmark.
+const MODELS = [
+  ['level_seasonality_trend_weather_ext_holidays', 'Level Seasonality Trend + Extended Weather + Holidays', '#a6611a'],
+  ['level_seasonality_trend_weather_holidays', 'Level Seasonality Trend + Weather + Holidays', '#6b3fa0'],
+  ['level_seasonality_trend_weather', 'Level Seasonality Trend + Weather', '#d64027'],
+  ['level_seasonality_trend', 'Level Seasonality Trend', '#1b69a5'],
+  ['smard_day_ahead', 'SMARD Day-Ahead (TSOs)', '#5f5f5a'],
+];
+const SHOWN_BY_DEFAULT = new Set(['level_seasonality_trend_weather_ext_holidays', 'smard_day_ahead']);
+const BENCHMARK = 'smard_day_ahead';
+const FALLBACK_COLORS = ['#c2185b', '#5d6d7e', '#0097a7'];
+let modelInfo = {};
 let dashboard;
 
 function makeSvg(tag, attributes = {}) {
@@ -26,7 +37,7 @@ function formatTimestamp(value) {
 }
 
 function formatModelName(name) {
-  return name.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return modelInfo[name]?.label || name.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function buildActuals(actuals) {
@@ -61,7 +72,11 @@ function drawChart() {
   const range = Math.max(rawMax - rawMin, 1);
   const minValue = Math.floor((rawMin - range * .08) / 1000) * 1000;
   const maxValue = Math.ceil((rawMax + range * .08) / 1000) * 1000;
-  const width = 640, height = 320, left = 57, right = 13, top = 16, bottom = 36;
+  // Draw in real pixels so text keeps its proportions at any panel size.
+  const box = chart.getBoundingClientRect();
+  const width = Math.max(Math.round(box.width), 200), height = Math.max(Math.round(box.height), 160);
+  const left = 44, right = 8, top = 16, bottom = 26;
+  chart.setAttribute('viewBox', `0 0 ${width} ${height}`);
   const plotWidth = width - left - right, plotHeight = height - top - bottom;
   const x = (time) => left + ((time - minTime) / Math.max(maxTime - minTime, 1)) * plotWidth;
   const y = (value) => top + (1 - (value - minValue) / Math.max(maxValue - minValue, 1)) * plotHeight;
@@ -71,43 +86,53 @@ function drawChart() {
     const value = minValue + (maxValue - minValue) * i / 4;
     const yPos = y(value);
     chart.append(makeSvg('line', { x1: left, x2: width - right, y1: yPos, y2: yPos, stroke: '#d2d2ce', 'stroke-width': '1' }));
-    const label = makeSvg('text', { x: left - 8, y: yPos + 3, fill: '#777', 'font-size': '9', 'font-family': 'DM Mono, monospace', 'text-anchor': 'end' });
+    const label = makeSvg('text', { x: left - 8, y: yPos + 3, fill: '#777', 'font-size': '10', 'font-family': 'DM Mono, monospace', 'text-anchor': 'end' });
     label.textContent = `${Math.round(value / 1000)} GW`;
     chart.append(label);
   }
-  [0, .25, .5, .75, 1].forEach((position) => {
+  [[0, 'start'], [1, 'end']].forEach(([position, anchor]) => {
     const date = new Date(minTime + (maxTime - minTime) * position);
-    const label = makeSvg('text', { x: x(date.getTime()), y: height - 13, fill: '#777', 'font-size': '9', 'font-family': 'DM Mono, monospace', 'text-anchor': position === 0 ? 'start' : position === 1 ? 'middle' : 'end' });
+    const label = makeSvg('text', { x: x(date.getTime()), y: height - 8, fill: '#777', 'font-size': '10', 'font-family': 'DM Mono, monospace', 'text-anchor': anchor });
     label.textContent = formatTimestamp(date);
     chart.append(label);
   });
   const pathFor = (points) => points.filter((point) => Number.isFinite(point.value)).map((point, index) => `${index ? 'L' : 'M'}${x(point.timestamp.getTime()).toFixed(2)},${y(point.value).toFixed(2)}`).join(' ');
   chart.append(makeSvg('path', { d: pathFor(visibleActuals), fill: 'none', stroke: '#111', 'stroke-width': '1.35', 'vector-effect': 'non-scaling-stroke' }));
-  series.forEach((item, index) => chart.append(makeSvg('path', { d: pathFor(item.points), fill: 'none', stroke: palette[index % palette.length], 'stroke-width': '1.7', 'vector-effect': 'non-scaling-stroke' })));
+  series.forEach((item) => chart.append(makeSvg('path', {
+    d: pathFor(item.points), fill: 'none', stroke: modelInfo[item.name].color, 'stroke-width': '1.7', 'vector-effect': 'non-scaling-stroke',
+    ...(item.name === BENCHMARK ? { 'stroke-dasharray': '5 3' } : {}),
+  })));
 
   if (Number.isFinite(forecastEnd)) dataWindow.textContent = `48H VIEW: ${formatTimestamp(new Date(viewStart)).toUpperCase()} — ${formatTimestamp(new Date(viewEnd)).toUpperCase()}`;
 
-  legend.replaceChildren();
-  addLegendItem('Actual demand', '#111');
-  series.forEach((item, index) => addLegendItem(formatModelName(item.name), palette[index % palette.length]));
 }
 
-function addLegendItem(label, color) {
-  const item = document.createElement('span');
-  item.className = 'legend-item';
-  item.innerHTML = `<span class="legend-line" style="background:${color}"></span>${label}`;
-  legend.append(item);
+// The black actual line is the only fixed legend entry; each model's colour sits next to its checkbox.
+function lineKey(color, dashed) {
+  const line = document.createElement('span');
+  line.className = `legend-line${dashed ? ' is-dashed' : ''}`;
+  line.style.setProperty('--line', color);
+  return line;
 }
 
 function prepareControls() {
-  const names = Object.keys(dashboard.forecasts || {});
+  const available = Object.keys(dashboard.forecasts || {});
+  const known = MODELS.map(([name]) => name);
+  const names = [...known.filter((name) => available.includes(name)), ...available.filter((name) => !known.includes(name))];
+  modelInfo = Object.fromEntries(MODELS.map(([name, label, color]) => [name, { label, color }]));
+  names.filter((name) => !modelInfo[name]).forEach((name, i) => { modelInfo[name] = { color: FALLBACK_COLORS[i % FALLBACK_COLORS.length] }; });
+  const actual = document.createElement('span');
+  actual.className = 'legend-item';
+  actual.append(lineKey('#111'), 'Actual demand');
+  legend.replaceChildren(actual);
   names.forEach((name) => {
     const label = document.createElement('label');
     label.className = 'model-choice';
     const box = document.createElement('input');
-    box.type = 'checkbox'; box.name = 'demand-model'; box.value = name; box.checked = true;
+    box.type = 'checkbox'; box.name = 'demand-model'; box.value = name;
+    box.checked = SHOWN_BY_DEFAULT.has(name) || !known.includes(name);
     box.addEventListener('change', drawChart);
-    label.append(box, document.createTextNode(formatModelName(name)));
+    label.append(box, lineKey(modelInfo[name].color, name === BENCHMARK), document.createTextNode(formatModelName(name)));
     modelChoices.append(label);
   });
   if (!names.length) modelChoices.insertAdjacentText('beforeend', 'No forecasting models available yet');
@@ -124,6 +149,11 @@ async function loadDashboard() {
     prepareControls();
     drawChart();
     statusText.classList.add('is-hidden');
+    let size = '';
+    new ResizeObserver(([entry]) => {
+      const next = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
+      if (next !== size) { size = next; drawChart(); }
+    }).observe(chart);
     const updated = new Date(dashboard.generated_at);
     updatedText.textContent = `LAST UPDATED: ${formatDate(updated).toUpperCase()}`;
   } catch (error) {

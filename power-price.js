@@ -82,7 +82,7 @@
     price = { map: blockMap(pr.price) };
     const pt = [...price.map.keys()];
     price.start = pt[0]; price.end = pt.at(-1);
-    curves = (pr.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y, level: c.level || 0 })).sort((a, b) => a.from - b.from);
+    curves = PriceCurve.parse(pr);
     curveWindow = pr.curve_window_days || 28; curveLag = pr.curve_lag_days || 2;
 
     const supStart = Date.parse(sup.start), actualEnd = Date.parse(sup.actual_end);
@@ -123,19 +123,8 @@
     moment = price.end;
   }
 
-  function curveAt(t) {
-    let lo = 0, hi = curves.length - 1, best = 0;
-    while (lo <= hi) { const mid = (lo + hi) >> 1; if (curves[mid].from <= t) { best = mid; lo = mid + 1; } else hi = mid - 1; }
-    return curves[best];
-  }
-  function priceOn(c, gw) {
-    const { x, y } = c;
-    if (gw <= x[0]) return y[0];
-    if (gw >= x.at(-1)) return y.at(-1);
-    let lo = 0, hi = x.length - 1;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (x[mid] <= gw) lo = mid; else hi = mid; }
-    return y[lo] + ((gw - x[lo]) / (x[hi] - x[lo])) * (y[hi] - y[lo]);
-  }
+  const curveAt = (t) => PriceCurve.at(curves, t);
+  const priceOn = PriceCurve.price;
   // Price forecast series (Map) of a combo in a mode; residual load at t gives the price on the day's curve.
   function series(c, mode) {
     if (c.cache[mode]) return c.cache[mode];

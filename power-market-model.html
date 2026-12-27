@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="German power market model dashboard." />
+    <meta name="description" content="German power market model: day-ahead price, supply and demand forecasts." />
     <title>Power Market Model — Arthur</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=2026-12-27v" />
-    <link rel="stylesheet" href="power-market-model.css?v=2026-12-27v" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-27y" />
+    <link rel="stylesheet" href="power-market-model.css?v=2026-12-27y" />
   </head>
   <body>
     <div class="custom-cursor" aria-hidden="true"></div>
@@ -24,18 +24,23 @@
       </section>
 
       <section class="chart-grid" aria-label="Power market charts">
-        <article class="chart-panel chart-panel--wip">
+        <article class="chart-panel" id="price-panel">
           <div class="chart-heading">
             <p class="eyebrow">GERMANY / EUR PER MWH</p>
-            <h2>Power price</h2>
+            <h2><a class="panel-link" href="power-price.html">Power price <span aria-hidden="true">→</span></a></h2>
           </div>
-          <div class="wip-state"><span>WIP</span></div>
+          <div class="chart-wrap">
+            <div class="chart-loading" id="price-status">Loading price data…</div>
+            <svg id="price-chart" viewBox="0 0 640 320" role="img" aria-label="German day-ahead price, actual and forecast" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="legend" id="price-legend" aria-label="Price chart legend"></div>
+          <p class="supply-note" id="price-note"></p>
         </article>
 
         <article class="chart-panel" id="supply-panel">
           <div class="chart-heading">
             <p class="eyebrow">GERMANY / GW</p>
-            <h2>Power supply</h2>
+            <h2><a class="panel-link" href="power-supply.html">Power supply <span aria-hidden="true">→</span></a></h2>
           </div>
           <div class="view-tabs" role="group" aria-label="Supply chart view">
             <button type="button" data-view="mix" aria-pressed="true">MIX OVER TIME</button>
@@ -58,7 +63,7 @@
         <article class="chart-panel chart-panel--demand">
           <div class="chart-heading">
             <p class="eyebrow">GERMANY / GW</p>
-            <h2>Power demand</h2>
+            <h2><a class="panel-link" href="power-demand.html">Power demand <span aria-hidden="true">→</span></a></h2>
           </div>
           <div class="chart-wrap" id="demand-chart-wrap">
             <div class="chart-loading" id="chart-status">Loading demand data…</div>
@@ -76,8 +81,10 @@
 
       <footer><span>© 2026 ARTHUR</span><span id="data-window">POWER MARKET MODEL</span></footer>
     </main>
-    <script src="cursor.js?v=2026-12-27v"></script>
-    <script src="power-market-model.js?v=2026-12-27v"></script>
-    <script src="power-market-model-supply.js?v=2026-12-27v"></script>
+    <script src="cursor.js?v=2026-12-27y"></script>
+    <script src="power-market-model.js?v=2026-12-27y"></script>
+    <script src="power-market-model-supply.js?v=2026-12-27y"></script>
+    <script src="price-curve.js?v=2026-12-27y"></script>
+    <script src="power-market-model-price.js?v=2026-12-27y"></script>
   </body>
 </html>

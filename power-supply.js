@@ -93,7 +93,7 @@
   };
 
   function prepare(sup, data, pr) {
-    curves = (pr?.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y, level: c.level || 0 })).sort((a, b) => a.from - b.from);
+    curves = pr ? PriceCurve.parse(pr) : [];
     curveWindow = pr?.curve_window_days || 28; curveLag = pr?.curve_lag_days || 2;
     actualPrice = blockMap(pr?.price);
     const res = sup.res || {};
@@ -344,19 +344,8 @@
     return f == null ? null : { value: f, forecast: true };
   }
 
-  function curveAt(t) {
-    let best = curves[0];
-    curves.forEach((c) => { if (c.from <= t) best = c; });
-    return best;
-  }
-  function priceOn(c, gw) { // linear between breakpoints, flat beyond the ends
-    const { x, y } = c;
-    if (gw <= x[0]) return y[0];
-    if (gw >= x.at(-1)) return y.at(-1);
-    let i = 1;
-    while (x[i] < gw) i += 1;
-    return y[i - 1] + ((gw - x[i - 1]) / (x[i] - x[i - 1])) * (y[i] - y[i - 1]);
-  }
+  const curveAt = (t) => PriceCurve.at(curves, t);
+  const priceOn = PriceCurve.price;
   const niceStep = (span) => [25, 50, 100, 200, 250, 500].find((v) => span / v <= 6) || 1000;
 
   function drawCurve() {

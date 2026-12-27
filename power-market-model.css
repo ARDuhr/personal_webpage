@@ -114,3 +114,8 @@
 .kpi-value span { margin-left: 6px; font-family: "DM Mono", monospace; font-size: .7rem; letter-spacing: .04em; }
 .kpi-sub { margin: 8px 0 0; color: #4d4d4d; font-family: "DM Mono", monospace; font-size: .62rem; letter-spacing: .04em; }
 @media (max-width: 760px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Overview: panel titles link to the detail pages */
+.panel-link, .panel-link:visited { color: inherit; text-decoration: none; }
+.panel-link span { display: inline-block; transition: transform .2s ease; }
+.panel-link:hover span, .panel-link:focus-visible span { transform: translateX(6px); }
