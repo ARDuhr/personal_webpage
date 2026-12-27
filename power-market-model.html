@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=2026-12-27z" />
-    <link rel="stylesheet" href="power-market-model.css?v=2026-12-27z" />
+    <link rel="stylesheet" href="styles.css?v=2026-12-28a" />
+    <link rel="stylesheet" href="power-market-model.css?v=2026-12-28a" />
   </head>
   <body>
     <div class="custom-cursor" aria-hidden="true"></div>
@@ -22,6 +22,11 @@
       <section class="model-intro" aria-labelledby="page-title">
         <h1 id="page-title">Power market<br />overview</h1>
       </section>
+
+      <div class="overview-toolbar">
+        <span class="eyebrow">TIMEFRAME (TO END OF TOMORROW, UTC)</span>
+        <div class="view-tabs" id="timeframe" role="group" aria-label="Timeframe of all charts"></div>
+      </div>
 
       <section class="chart-grid" aria-label="Power market charts">
         <article class="chart-panel" id="price-panel">
@@ -39,25 +44,18 @@
 
         <article class="chart-panel" id="supply-panel">
           <div class="chart-heading">
-            <p class="eyebrow">GERMANY / GW</p>
+            <p class="eyebrow">GERMANY / GW / RENEWABLES</p>
             <h2><a class="panel-link" href="power-supply.html">Power supply <span aria-hidden="true">→</span></a></h2>
           </div>
-          <div class="view-tabs" role="group" aria-label="Supply chart view">
-            <button type="button" data-view="mix" aria-pressed="true">MIX OVER TIME</button>
-            <button type="button" data-view="merit" aria-pressed="false">MERIT ORDER</button>
-            <button type="button" data-view="res" aria-pressed="false">RES SUPPLY</button>
-          </div>
           <div class="chart-wrap">
-            <div class="chart-loading">Loading supply data…</div>
-            <svg role="img" aria-label="German power generation by source and demand"></svg>
-            <div class="chart-tip" hidden></div>
+            <div class="chart-loading" id="supply-status">Loading supply data…</div>
+            <svg id="supply-chart" viewBox="0 0 640 320" role="img" aria-label="German renewables supply, actual and forecasts" preserveAspectRatio="none"></svg>
           </div>
-          <div class="moment">
-            <span class="moment-label">—</span>
-            <input type="range" min="0" value="0" aria-label="Moment shown in the merit order" />
-          </div>
-          <div class="legend" aria-label="Supply chart legend"></div>
-          <p class="supply-note"></p>
+          <div class="legend" id="supply-legend" aria-label="Supply chart legend"></div>
+          <fieldset class="model-choices" id="supply-model-choices">
+            <legend>FORECASTING MODELS</legend>
+          </fieldset>
+          <p class="supply-note" id="supply-note"></p>
         </article>
 
         <article class="chart-panel chart-panel--demand">
@@ -81,10 +79,8 @@
 
       <footer><span>© 2026 ARTHUR</span><span id="data-window">POWER MARKET MODEL</span></footer>
     </main>
-    <script src="cursor.js?v=2026-12-27z"></script>
-    <script src="power-market-model.js?v=2026-12-27z"></script>
-    <script src="power-market-model-supply.js?v=2026-12-27z"></script>
-    <script src="price-curve.js?v=2026-12-27z"></script>
-    <script src="power-market-model-price.js?v=2026-12-27z"></script>
+    <script src="cursor.js?v=2026-12-28a"></script>
+    <script src="price-curve.js?v=2026-12-28a"></script>
+    <script src="power-market-model-overview.js?v=2026-12-28a"></script>
   </body>
 </html>
