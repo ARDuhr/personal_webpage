@@ -93,7 +93,7 @@
   };
 
   function prepare(sup, data, pr) {
-    curves = (pr?.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y })).sort((a, b) => a.from - b.from);
+    curves = (pr?.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y, level: c.level || 0 })).sort((a, b) => a.from - b.from);
     curveWindow = pr?.curve_window_days || 28; curveLag = pr?.curve_lag_days || 2;
     actualPrice = blockMap(pr?.price);
     const res = sup.res || {};
@@ -473,7 +473,37 @@
       + '<span class="legend-item"><span class="swatch" style="border:2px solid #111;border-radius:50%;width:8px;height:8px"></span>Actual price</span>'
       + `<span class="legend-item"><span class="legend-line" style="--line:#111"></span>Demand${dem?.forecast ? ' (forecast, dashed)' : ''}</span>`;
     const fitEnd = c.from - curveLag * DAY;
-    curveNote.textContent = `CURVE FITTED ON PRICES VS RESIDUAL LOAD, ${fmt(fitEnd - curveWindow * DAY, false)} – ${fmt(fitEnd - STEP, false)} (SAME AS THE PRICE PAGE), SHIFTED RIGHT BY WIND & SOLAR · RENEWABLES: ${ren.source} · DEMAND: ${dem ? (dem.forecast ? `FORECAST (${demand.forecastLabel})` : 'ACTUAL') : '—'}`;
+    curveNote.textContent = `CURVE FITTED ON PRICES VS RESIDUAL LOAD, ${fmt(fitEnd - curveWindow * DAY, false)} – ${fmt(fitEnd - STEP, false)} (SAME AS THE PRICE PAGE), LEVEL SHIFTED ${c.level >= 0 ? '+' : '−'}${Math.abs(c.level).toFixed(0)} € BY THE LAST 3 DAYS, AND SHIFTED RIGHT BY WIND & SOLAR · RENEWABLES: ${ren.source} · DEMAND: ${dem ? (dem.forecast ? `FORECAST (${demand.forecastLabel})` : 'ACTUAL') : '—'}`;
+  }
+
+  // Tomorrow at a glance: the most complex ticked renewables model covering the whole day.
+  function showTomorrow(generatedAt) {
+    const when = Tomorrow.day(generatedAt);
+    const covers = (m) => m.cats && Tomorrow.stats((t) => { const v = at(m.total, t); return Number.isFinite(v) ? v : null; }, when);
+    const m = selectedModels().find((o) => !BENCHMARKS.has(o.key) && covers(o)) || models.find((o) => !BENCHMARKS.has(o.key) && covers(o)) || models.find(covers);
+    if (!m) return;
+    const val = (arr) => (t) => { const v = at(arr, t); return Number.isFinite(v) ? v : null; };
+    const wind = Tomorrow.stats(val(m.cats.wind), when);
+    const sol = Tomorrow.stats(val(m.cats.solar), when);
+    if (!wind || !sol) return;
+    const dem = (t) => demandAt(t)?.value ?? null;
+    const residual = Tomorrow.stats((t) => { const d = dem(t), w = at(m.cats.wind, t), so = at(m.cats.solar, t); return d == null || !Number.isFinite(w + so) ? null : d - w - so; }, when);
+    let resSum = 0, demSum = 0;
+    for (let t = when.start; t < when.end; t += Tomorrow.STEP) {
+      const r = at(m.total, t), d = dem(t);
+      if (Number.isFinite(r) && d != null) { resSum += r; demSum += d; }
+    }
+    const g = (mw) => (mw / 1000).toFixed(1);
+    Tomorrow.render(document.querySelector('#tomorrow'), {
+      when,
+      source: `RENEWABLES: ${m.label.toUpperCase()} · DEMAND: ${demand.forecastLabel}`,
+      tiles: [
+        { label: 'WIND', value: g(wind.avg), unit: 'GW AVG', sub: `PEAK ${g(wind.max)} GW AT ${Tomorrow.time(wind.maxT)} UTC` },
+        { label: 'SOLAR', value: g(sol.avg), unit: 'GW AVG', sub: `PEAK ${g(sol.max)} GW AT ${Tomorrow.time(sol.maxT)} UTC` },
+        { label: 'RENEWABLES SHARE', value: demSum ? (100 * resSum / demSum).toFixed(0) : '–', unit: '% OF DEMAND', sub: 'SOLAR + WIND + BIOMASS & HYDRO' },
+        { label: 'RESIDUAL LOAD', value: residual ? g(residual.avg) : '–', unit: 'GW AVG', sub: residual ? `PEAK ${g(residual.max)} GW AT ${Tomorrow.time(residual.maxT)} UTC · SETS THE PRICE` : '' },
+      ],
+    });
   }
 
   function drawAll() {
@@ -512,6 +542,7 @@
       scoreModels();
       updateSlider();
       drawAll();
+      showTomorrow(Date.parse(sup.generated_at));
       $('#updated-on').textContent = `LAST UPDATED: ${fmt(Date.parse(sup.generated_at), false)} ${new Date(sup.generated_at).getUTCFullYear()}`;
     })
     .catch((error) => {

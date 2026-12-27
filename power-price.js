@@ -82,7 +82,7 @@
     price = { map: blockMap(pr.price) };
     const pt = [...price.map.keys()];
     price.start = pt[0]; price.end = pt.at(-1);
-    curves = (pr.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y })).sort((a, b) => a.from - b.from);
+    curves = (pr.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y, level: c.level || 0 })).sort((a, b) => a.from - b.from);
     curveWindow = pr.curve_window_days || 28; curveLag = pr.curve_lag_days || 2;
 
     const supStart = Date.parse(sup.start), actualEnd = Date.parse(sup.actual_end);
@@ -182,7 +182,7 @@
       c.stats = common.length && common.every((t) => m.has(t)) ? score(common.map((t) => [m.get(t), price.map.get(t)])) : null;
     });
     statsNote.textContent = common.length
-      ? `${scoreMode === 'backtest' ? 'BACKTEST: DEMAND AND RENEWABLES MODELS TRAINED ONLY ON DATA BEFORE THE WINDOW' : 'LIVE: LATEST FORECAST ISSUED BEFORE EACH INTERVAL'} · ${fmt(common[0], false)} – ${fmt(common.at(-1), false)} · SAME ${common.length.toLocaleString('en-GB')} INTERVALS FOR EVERY CELL WITH A VALUE (– = NOT AVAILABLE FOR ALL OF THEM; UNTICK A FORECAST WITH A SHORT HISTORY TO WIDEN THE WINDOW) · SUPPLY CURVE PER DAY FITTED ON THE ${curveWindow} DAYS ENDING ${curveLag} DAYS BEFORE · ACTUAL × ACTUAL = THE CURVE'S OWN ERROR`
+      ? `${scoreMode === 'backtest' ? 'BACKTEST: DEMAND AND RENEWABLES MODELS TRAINED ONLY ON DATA BEFORE THE WINDOW' : 'LIVE: LATEST FORECAST ISSUED BEFORE EACH INTERVAL'} · ${fmt(common[0], false)} – ${fmt(common.at(-1), false)} · SAME ${common.length.toLocaleString('en-GB')} INTERVALS FOR EVERY CELL WITH A VALUE (– = NOT AVAILABLE FOR ALL OF THEM; UNTICK A FORECAST WITH A SHORT HISTORY TO WIDEN THE WINDOW) · SUPPLY CURVE PER DAY FITTED ON THE ${curveWindow} DAYS ENDING ${curveLag} DAYS BEFORE, LEVEL-SHIFTED BY ITS ERROR OVER THE LAST 3 OF THEM · ACTUAL × ACTUAL = THE CURVE'S OWN ERROR`
       : 'NO OVERLAP OF FORECASTS AND ACTUAL PRICES YET';
     renderScores();
   }
@@ -411,7 +411,7 @@
     } else if (actualP != null) {
       svg.append(el('line', { x1: pad.l, x2: pad.l + pw, y1: y(actualP), y2: y(actualP), stroke: '#111', 'stroke-dasharray': '2 3' }));
     }
-    svg.append(text(pad.l + 6, pad.t + 12, `CURVE FITTED ${fmt(fitStart, false)} – ${fmt(fitEnd - STEP, false)}`, { fill: '#111' }));
+    svg.append(text(pad.l + 6, pad.t + 12, `CURVE FITTED ${fmt(fitStart, false)} – ${fmt(fitEnd - STEP, false)} · SHIFTED ${c.level >= 0 ? '+' : '−'}${Math.abs(c.level).toFixed(0)} € (LAST 3 DAYS)`, { fill: '#111' }));
 
     // Hover: price on the curve at that residual load.
     const hit = el('rect', { x: pad.l, y: pad.t, width: pw, height: ph, fill: 'transparent' });
@@ -431,7 +431,41 @@
       + '<span class="legend-item"><span class="swatch" style="background:#8a8a86;opacity:.5;border-radius:50%"></span>Quarter-hours it was fitted on</span>'
       + '<span class="legend-item"><span class="swatch" style="border:2px solid #111;border-radius:50%;width:8px;height:8px"></span>Actual</span>'
       + '<span class="legend-item"><span class="swatch" style="background:#6b6b68;border-radius:50%"></span>Ticked forecasts</span>';
-    $('#curve-note').textContent = 'MEDIAN PRICE PER 1 GW OF RESIDUAL LOAD, FORCED TO RISE (ISOTONIC FIT) · REFITTED DAILY · NO ASSUMED PLANT CAPACITIES OR COSTS';
+    $('#curve-note').textContent = 'SHAPE: MEDIAN PRICE PER 1 GW OF RESIDUAL LOAD OVER 28 DAYS, FORCED TO RISE (ISOTONIC FIT) · LEVEL: SHIFTED BY ITS MEDIAN ERROR OVER THE LAST 3 DAYS, SO IT FOLLOWS FUEL AND NEIGHBOURING-MARKET PRICES · REFITTED DAILY · NO ASSUMED PLANT CAPACITIES OR COSTS';
+  }
+
+  // Tomorrow at a glance: the auction result once published, else the forecast pair with
+  // the lowest backtest error among those covering the whole day.
+  function showTomorrow(generatedAt) {
+    const when = Tomorrow.day(generatedAt);
+    const auction = Tomorrow.stats((t) => price.map.get(t) ?? null, when);
+    let st = auction, source = 'DAY-AHEAD AUCTION RESULT', errorNote = 'PUBLISHED PRICES', values = (t) => price.map.get(t);
+    if (!auction) {
+      // Backtest MAE of every pair on the intervals all of them share.
+      const scorable = combos.filter((c) => c.key !== PERSISTENCE && [...series(c, 'backtest').keys()].some((t) => price.map.has(t)));
+      let common = scorable.length ? [...series(scorable[0], 'backtest').keys()].filter((t) => price.map.has(t)) : [];
+      scorable.slice(1).forEach((c) => { const m = series(c, 'backtest'); common = common.filter((t) => m.has(t)); });
+      const mae = (c) => { const m = series(c, 'backtest'); return common.reduce((a, t) => a + Math.abs(m.get(t) - price.map.get(t)), 0) / common.length; };
+      const ranked = scorable.map((c) => ({ c, mae: common.length ? mae(c) : Infinity })).sort((a, b) => a.mae - b.mae);
+      const pick = ranked.find(({ c }) => Tomorrow.stats((t) => series(c, 'live').get(t) ?? null, when));
+      if (!pick) return;
+      values = (t) => series(pick.c, 'live').get(t);
+      st = Tomorrow.stats((t) => values(t) ?? null, when);
+      source = `FORECAST: ${pick.c.label.toUpperCase()} (BEST BACKTEST)`;
+      errorNote = Number.isFinite(pick.mae) ? `TYPICAL ERROR ±${pick.mae.toFixed(0)} €/MWH` : '';
+    }
+    let below = 0;
+    for (let t = when.start; t < when.end; t += STEP) { const v = values(t); if (v != null && v < 0) below += 0.25; }
+    Tomorrow.render(document.querySelector('#tomorrow'), {
+      when,
+      source,
+      tiles: [
+        { label: 'AVERAGE PRICE', value: st.avg.toFixed(0), unit: '€/MWH', sub: errorNote },
+        { label: 'PEAK', value: st.max.toFixed(0), unit: '€/MWH', sub: `AT ${Tomorrow.time(st.maxT)} UTC` },
+        { label: 'LOW', value: st.min.toFixed(0), unit: '€/MWH', sub: `AT ${Tomorrow.time(st.minT)} UTC` },
+        { label: 'NEGATIVE PRICES', value: below % 1 ? below.toFixed(2) : String(below), unit: 'HOURS', sub: below ? 'PRICE BELOW 0 €/MWH' : 'NONE EXPECTED' },
+      ],
+    });
   }
 
   function drawAll() {
@@ -468,6 +502,7 @@
       updateSlider();
       setMoment(moment);
       drawAll();
+      showTomorrow(Date.parse(pr.generated_at));
       $('#updated-on').textContent = `LAST UPDATED: ${fmt(Date.parse(pr.generated_at), false)} ${new Date(pr.generated_at).getUTCFullYear()}`;
     })
     .catch((error) => {

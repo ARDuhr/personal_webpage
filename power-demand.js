@@ -287,6 +287,30 @@
       + '<span class="legend-item"><span class="legend-shade"></span>Forecast period</span>';
   }
 
+  // Tomorrow at a glance: the most complex model that covers the whole day, next to SMARD.
+  function showTomorrow(generatedAt) {
+    const when = Tomorrow.day(generatedAt);
+    const daily = (m) => Tomorrow.stats((t) => m.map.get(t), when);
+    const best = models.find((m) => !BENCHMARKS.has(m.key) && daily(m)) || models.find((m) => daily(m));
+    if (!best) return;
+    const st = daily(best);
+    const smard = models.find((m) => m.key === 'smard_day_ahead');
+    const sm = smard && daily(smard);
+    const week = Tomorrow.stats((t) => { const v = actualAt(t - 7 * DAY); return Number.isFinite(v) ? v : null; }, when);
+    const change = week ? `${st.avg >= week.avg ? '+' : '−'}${Math.abs(100 * (st.avg / week.avg - 1)).toFixed(1)}% VS SAME DAY LAST WEEK` : '';
+    const g = (mw) => (mw / 1000).toFixed(1);
+    Tomorrow.render(document.querySelector('#tomorrow'), {
+      when,
+      source: `FORECAST: ${best.label.toUpperCase()}`,
+      tiles: [
+        { label: 'AVERAGE DEMAND', value: g(st.avg), unit: 'GW', sub: sm ? `SMARD: ${g(sm.avg)} GW` : '' },
+        { label: 'PEAK', value: g(st.max), unit: 'GW', sub: `AT ${Tomorrow.time(st.maxT)} UTC` },
+        { label: 'LOW', value: g(st.min), unit: 'GW', sub: `AT ${Tomorrow.time(st.minT)} UTC` },
+        { label: 'ENERGY', value: Math.round((st.avg * 24) / 1000).toLocaleString('en-GB'), unit: 'GWh', sub: change },
+      ],
+    });
+  }
+
   tabs.forEach((tab) => tab.addEventListener('click', () => {
     days = Number(tab.dataset.days);
     tabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
@@ -310,6 +334,7 @@
       scoreModels();
       updateSlider();
       draw();
+      showTomorrow(Date.parse(data.generated_at));
       document.querySelector('#updated-on').textContent = `LAST UPDATED: ${fmt(Date.parse(data.generated_at), false)} ${new Date(data.generated_at).getUTCFullYear()}`;
     })
     .catch((error) => { status.textContent = `Data unavailable — ${error.message}`; console.error(error); });
