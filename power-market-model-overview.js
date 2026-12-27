@@ -8,7 +8,7 @@
   const ns = 'http://www.w3.org/2000/svg';
   const $ = (sel) => document.querySelector(sel);
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const stamp = (t) => { const d = new Date(t); return `${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]}`; };
+  const stamp = (t) => { const d = new Date(t); return `${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()].toUpperCase()}`; };
 
   // Same names, order and colours as the detail pages; SMARD is the dashed benchmark.
   const DEMAND = [
@@ -61,8 +61,16 @@
     item.append(lineKey(color, dashed), label);
     return item;
   }
+  function shadeItem() { // the grey forecast-period key, as on the detail pages
+    const item = document.createElement('span');
+    item.className = 'legend-item';
+    const box = document.createElement('span');
+    box.className = 'legend-shade';
+    item.append(box, 'Forecast period');
+    return item;
+  }
 
-  // series: [{ map, color, dashed, width, actual }] (actual: ends the shading-free part); scale: { factor, unit, zero }
+  // series: [{ map, color, dashed, actual }] (actual: ends the shading-free part); scale: { factor, unit, zero }
   function drawChart(svg, series, scale) {
     const from = tomorrow + DAY - span * DAY, to = tomorrow + DAY;
     const points = series.map((s) => ({ ...s, pts: [...s.map].filter(([t]) => t >= from && t < to).sort((a, b) => a[0] - b[0]) }));
@@ -106,7 +114,7 @@
     }
     points.forEach((s) => {
       const d = s.pts.map(([t, v], i) => `${!i || t - s.pts[i - 1][0] > STEP ? 'M' : 'L'}${x(t).toFixed(1)},${y(v / scale.factor).toFixed(1)}`).join(' ');
-      svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': s.width || '1.7', ...(s.dashed ? { 'stroke-dasharray': '5 3' } : {}) }));
+      svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 1.6, 'stroke-linejoin': 'round', ...(s.dashed ? { 'stroke-dasharray': '5 4' } : {}) }));
     });
   }
 
@@ -142,10 +150,10 @@
     const actual = blockMap(dem.actuals);
     const models = DEMAND.filter(([k]) => dem.forecasts?.[k]);
     const maps = Object.fromEntries(models.map(([k]) => [k, blockMap(dem.forecasts[k])]));
-    $('#demand-legend').replaceChildren(legendItem('#111', false, 'Actual demand'));
+    $('#demand-legend').replaceChildren(legendItem('#111', false, 'Actual demand'), shadeItem());
     const p = panel($('#demand-chart'), $('#chart-status'), () => {
       const series = selected().map((k) => { const [, , color] = DEMAND.find(([m]) => m === k); return { map: maps[k], color, dashed: k === BENCHMARK }; });
-      drawChart($('#demand-chart'), [...series, { map: actual, color: '#111', width: '1.35', actual: true }], { factor: 1000, unit: 'GW' });
+      drawChart($('#demand-chart'), [...series, { map: actual, color: '#111', actual: true }], { factor: 1000, unit: 'GW' });
     });
     const selected = modelChoices($('#demand-model-choices'), models, SHOWN.demand, () => p.draw());
   }
@@ -156,10 +164,10 @@
     actual.forEach((_, t) => { if (t > Date.parse(sup.actual_end)) actual.delete(t); });
     const models = RENEWABLES.filter(([k]) => res.forecast_mw?.[k]);
     const maps = Object.fromEntries(models.map(([k]) => [k, blockMap(res.forecast_mw[k], sup.start)]));
-    $('#supply-legend').replaceChildren(legendItem('#111', false, 'Actual renewables'));
+    $('#supply-legend').replaceChildren(legendItem('#111', false, 'Actual renewables'), shadeItem());
     const p = panel($('#supply-chart'), $('#supply-status'), () => {
       const series = selected().map((k) => { const [, , color] = RENEWABLES.find(([m]) => m === k); return { map: maps[k], color, dashed: k === BENCHMARK }; });
-      drawChart($('#supply-chart'), [...series, { map: actual, color: '#111', width: '1.35', actual: true }], { factor: 1000, unit: 'GW', zero: true });
+      drawChart($('#supply-chart'), [...series, { map: actual, color: '#111', actual: true }], { factor: 1000, unit: 'GW', zero: true });
       $('#supply-note').textContent = `SOLAR + WIND + BIOMASS & HYDRO · ACTUALS FROM SMARD, TO ${stamp(Date.parse(sup.actual_end)).toUpperCase()} (PUBLISHED WITH ABOUT 2 DAYS' DELAY)`;
     });
     const selected = modelChoices($('#supply-model-choices'), models, SHOWN.supply, () => p.draw());
@@ -187,13 +195,13 @@
     const best = pairs.sort((a, b) => a.mae - b.mae)[0];
 
     const forecasts = [];
-    if (best) forecasts.push({ map: toPrice(blockMap(dem.forecasts[best.d[0]]), windSolar(best.r[0])), color: '#d64027',
+    if (best) forecasts.push({ map: toPrice(blockMap(dem.forecasts[best.d[0]]), windSolar(best.r[0])), color: '#a6611a',
       label: `Best own models: ${best.d[1]} × ${best.r[1]} (backtest MAE ${best.mae.toFixed(1)} €)` });
     forecasts.push({ map: toPrice(blockMap(dem.forecasts?.smard_day_ahead), windSolar('smard_day_ahead')), color: '#5f5f5a', dashed: true,
       label: 'SMARD demand × SMARD wind & solar' });
-    $('#price-legend').replaceChildren(legendItem('#111', false, 'Actual day-ahead price'), ...forecasts.map((f) => legendItem(f.color, f.dashed, f.label)));
+    $('#price-legend').replaceChildren(legendItem('#111', false, 'Actual day-ahead price'), ...forecasts.map((f) => legendItem(f.color, f.dashed, f.label)), shadeItem());
     $('#price-note').textContent = 'FORECAST = DEMAND FORECAST MINUS WIND & SOLAR FORECAST, PRICED ON THE FITTED SUPPLY CURVE (SHAPE FROM 28 DAYS, LEVEL FROM THE LAST 3) · SMARD WIND & SOLAR ONLY REACH TODAY · ALL MODEL PAIRS ON THE PRICE PAGE';
-    panel($('#price-chart'), $('#price-status'), () => drawChart($('#price-chart'), [...forecasts, { map: actual, color: '#111', width: '1.35', actual: true }], { factor: 1, unit: '€', zero: true }));
+    panel($('#price-chart'), $('#price-status'), () => drawChart($('#price-chart'), [...forecasts, { map: actual, color: '#111', actual: true }], { factor: 1, unit: '€', zero: true }));
   }
 
   // ---- timeframe ----
@@ -213,7 +221,6 @@
   }
   function refresh() {
     panels.forEach((p) => p.draw());
-    $('#data-window').textContent = `VIEW: ${stamp(tomorrow + DAY - span * DAY).toUpperCase()} – ${stamp(tomorrow).toUpperCase()} (UTC)`;
   }
 
   const load = (url) => fetch(url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`Could not load data (${r.status})`); return r.json(); });

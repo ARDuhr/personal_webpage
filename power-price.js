@@ -146,8 +146,10 @@
 
   function assignColor(c) {
     const used = new Set(combos.filter((o) => o.color && o !== c && o.key !== PERSISTENCE).map((o) => o.color));
-    c.color = c.key === 'actual|actual' ? '#5f5f5a' : PALETTE.find((p) => !used.has(p)) || PALETTE[0];
-    c.dashed = c.key === 'actual|actual';
+    // Benchmarks keep fixed dashed colours: SMARD grey as on every page, the curve's own error lighter.
+    const fixed = { 'smard_day_ahead|smard_day_ahead': '#5f5f5a', 'actual|actual': '#8a8a86' };
+    c.color = fixed[c.key] || PALETTE.find((p) => !used.has(p)) || PALETTE[0];
+    c.dashed = c.key in fixed;
   }
   const shown = () => combos.filter((c) => c.selected);
 

@@ -3,9 +3,11 @@
   const HOUR = 3600e3, DAY = 24 * HOUR, STEP = 15 * 60e3;
   // Most complex first; the benchmark last, in light grey. Unknown future models go in between.
   const LABELS = {
-    level_seasonality_trend_weather_ext_holidays: 'Level Seasonality Trend + Extended Weather + Holidays',
-    level_seasonality_trend_weather_holidays: 'Level Seasonality Trend + Weather + Holidays',
-    level_seasonality_trend_weather: 'Level Seasonality Trend + Weather',
+    level_seasonality_trend_weather_ext_holidays: 'LST + Ext. Weather + Holidays',
+    level_seasonality_trend_weather_holidays: 'LST + Weather + Holidays',
+    level_seasonality_trend_weather: 'LST + Weather',
+    level_seasonality_trend: 'Level Seasonality Trend',
+    seasonal_naive_1w: 'Seasonal Naive (1 Week)',
     smard_day_ahead: 'SMARD Day-Ahead (TSOs)',
   };
   const ORDER = ['level_seasonality_trend_weather_ext_holidays', 'level_seasonality_trend_weather_holidays', 'level_seasonality_trend_weather', 'level_seasonality_trend', 'smard_day_ahead', 'seasonal_naive_1w'];
@@ -112,7 +114,7 @@
         ? score(common.map((t) => [m.map.get(t), actualAt(t)])) : null;
     });
     statsNote.textContent = common.length
-      ? `ACCURACY OVER ${fmt(common[0], false)} – ${fmt(common.at(-1), false)} · SAME ${common.length.toLocaleString('en-GB')} INTERVALS FOR EVERY TICKED FORECAST WITH PAST DATA (– = NO PAST FORECASTS YET) · LATEST FORECAST ISSUED BEFORE EACH INTERVAL · SEASONAL NAIVE = SAME TIME ONE WEEK EARLIER · SMARD = DAY-AHEAD LOAD FORECAST OF THE GERMAN TSOS`
+      ? `ACCURACY OVER ${fmt(common[0], false)} – ${fmt(common.at(-1), false)} · SAME ${common.length.toLocaleString('en-GB')} INTERVALS FOR EVERY TICKED FORECAST WITH PAST DATA (– = NO PAST FORECASTS YET) · LATEST FORECAST ISSUED BEFORE EACH INTERVAL · LST = LEVEL SEASONALITY TREND · SEASONAL NAIVE = SAME TIME ONE WEEK EARLIER · SMARD = DAY-AHEAD LOAD FORECAST OF THE GERMAN TSOS`
       : 'NO OVERLAP OF FORECASTS AND ACTUALS YET';
     fillRows((m) => m.stats);
   }
@@ -121,7 +123,7 @@
   // on the intervals all models share. Precomputed by the export; ticking does not change it.
   function showBacktest() {
     statsNote.textContent = backtest
-      ? `BACKTEST OVER ${fmt(Date.parse(backtest.start), false)} – ${fmt(Date.parse(backtest.end), false)} · EACH MODEL TRAINED ONLY ON DATA BEFORE THE WINDOW · WEATHER MODELS USE ARCHIVED WEATHER FORECASTS, NOT OBSERVATIONS · SAME ${backtest.scores[Object.keys(backtest.scores)[0]].n.toLocaleString('en-GB')} INTERVALS FOR EVERY ROW · SMARD = PUBLISHED DAY-AHEAD FORECAST · SEASONAL NAIVE = SAME TIME ONE WEEK EARLIER`
+      ? `BACKTEST OVER ${fmt(Date.parse(backtest.start), false)} – ${fmt(Date.parse(backtest.end), false)} · EACH MODEL TRAINED ONLY ON DATA BEFORE THE WINDOW · WEATHER MODELS USE ARCHIVED WEATHER FORECASTS, NOT OBSERVATIONS · SAME ${backtest.scores[Object.keys(backtest.scores)[0]].n.toLocaleString('en-GB')} INTERVALS FOR EVERY ROW · LST = LEVEL SEASONALITY TREND · SMARD = PUBLISHED DAY-AHEAD FORECAST · SEASONAL NAIVE = SAME TIME ONE WEEK EARLIER`
       : 'NO BACKTEST AVAILABLE YET';
     fillRows((m) => backtest?.scores[m.key] || null);
   }
