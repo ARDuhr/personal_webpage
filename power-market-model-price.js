@@ -36,7 +36,7 @@
 
   function forecast(pr, dem, sup) {
     const curves = PriceCurve.parse(pr);
-    const cats = sup.res?.forecast_by_category_mw?.weather_trend;
+    const cats = sup.res?.forecast_by_category_mw?.site_weather_gbm;
     if (!curves.length || !cats) return new Map();
     const solar = blockMap({ start: sup.start, values_mw: cats.solar });
     const wind = blockMap({ start: sup.start, values_mw: cats.wind });
@@ -86,7 +86,7 @@
 
     const aboutTomorrow = a.some(([t]) => t >= tomorrow);
     legend.innerHTML = '<span class="legend-item"><span class="legend-line" style="--line:#111"></span>Actual day-ahead price</span>'
-      + `<span class="legend-item"><span class="legend-line" style="--line:${FORECAST_COLOR}"></span>Forecast: SMARD demand × Weather + Trend wind &amp; solar</span>`;
+      + `<span class="legend-item"><span class="legend-line" style="--line:${FORECAST_COLOR}"></span>Forecast: SMARD demand × Site Weather (GBM) wind &amp; solar</span>`;
     note.textContent = `${aboutTomorrow ? "TOMORROW'S AUCTION RESULT IS PUBLISHED · " : ''}FORECAST = DEMAND FORECAST MINUS WIND & SOLAR FORECAST, PRICED ON THE FITTED SUPPLY CURVE (SHAPE FROM 28 DAYS, LEVEL FROM THE LAST 3) · ALL MODEL PAIRS AND THEIR ACCURACY ON THE PRICE PAGE`;
   }
 

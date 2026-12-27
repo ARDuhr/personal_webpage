@@ -16,6 +16,7 @@
     ['actual', 'Actual demand'],
   ];
   const RENEWABLES = [ // columns
+    ['site_weather_gbm', 'Site Weather (GBM)'],
     ['weather_trend', 'Weather + Trend'],
     ['level_seasonality_trend', 'Level Seasonality Trend'],
     ['smard_day_ahead', 'SMARD Day-Ahead (TSOs)'],
@@ -24,7 +25,7 @@
   ];
   const PERSISTENCE = 'price_persistence';
   const PALETTE = ['#a6611a', '#6b3fa0', '#d64027', '#1b69a5', '#0c7d5a', '#c2185b', '#0097a7', '#e08b00', '#5d6d7e'];
-  const DEFAULT = ['level_seasonality_trend_weather_ext_holidays|weather_trend', 'smard_day_ahead|smard_day_ahead', 'actual|actual'];
+  const DEFAULT = ['level_seasonality_trend_weather_ext_holidays|site_weather_gbm', 'smard_day_ahead|smard_day_ahead', 'actual|actual'];
 
   const $ = (sel) => document.querySelector(sel);
   const curve = { wrap: $('#curve-panel .chart-wrap'), svg: $('#curve-chart'), tip: $('#curve-panel .chart-tip'), status: $('#curve-status') };

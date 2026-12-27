@@ -11,13 +11,14 @@
 
   // Renewables forecasts: most complex first, benchmarks last (dashed).
   const LABELS = {
+    site_weather_gbm: 'Site Weather (GBM)',
     weather_trend: 'Weather + Trend',
     level_seasonality_trend: 'Level Seasonality Trend',
     smard_day_ahead: 'SMARD Day-Ahead (TSOs)',
     persistence_1d: 'Persistence (1 Day)',
   };
-  const ORDER = ['weather_trend', 'level_seasonality_trend', 'smard_day_ahead', 'persistence_1d'];
-  const COLOR = { weather_trend: '#d64027', level_seasonality_trend: '#1b69a5', smard_day_ahead: '#5f5f5a', persistence_1d: '#b4b4ae' };
+  const ORDER = ['site_weather_gbm', 'weather_trend', 'level_seasonality_trend', 'smard_day_ahead', 'persistence_1d'];
+  const COLOR = { site_weather_gbm: '#0c7d5a', weather_trend: '#d64027', level_seasonality_trend: '#1b69a5', smard_day_ahead: '#5f5f5a', persistence_1d: '#b4b4ae' };
   const BENCHMARKS = new Set(['smard_day_ahead', 'persistence_1d']);
   const COLORS = ['#c2185b', '#5d6d7e', '#0097a7'];
   const PERSISTENCE = 'persistence_1d';
