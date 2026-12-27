@@ -70,7 +70,7 @@
     return item;
   }
 
-  // series: [{ map, color, dashed, actual }] (actual: ends the shading-free part); scale: { factor, unit, zero }
+  // series: [{ map, color, dashed, actual }] (actual: ends the shading-free part); scale: { factor, unit, zero, title }
   function drawChart(svg, series, scale) {
     const from = tomorrow + DAY - span * DAY, to = tomorrow + DAY;
     const points = series.map((s) => ({ ...s, pts: [...s.map].filter(([t]) => t >= from && t < to).sort((a, b) => a[0] - b[0]) }));
@@ -116,6 +116,14 @@
       const d = s.pts.map(([t, v], i) => `${!i || t - s.pts[i - 1][0] > STEP ? 'M' : 'L'}${x(t).toFixed(1)},${y(v / scale.factor).toFixed(1)}`).join(' ');
       svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 1.6, 'stroke-linejoin': 'round', ...(s.dashed ? { 'stroke-dasharray': '5 4' } : {}) }));
     });
+    if (scale.title) { // dark label in the top-left corner, one line lower if LAST ACTUAL sits there
+      const crowded = lastActual >= from && x(lastActual) - left < 110;
+      const ty = top + (crowded ? 22 : 9);
+      svg.append(el('rect', { x: left + 2, y: ty - 10, width: scale.title.length * 6.2 + 8, height: 14, fill: '#fafaf8', stroke: '#111', 'stroke-width': 1 }));
+      const t = text(left + 6, ty + 1, scale.title);
+      t.setAttribute('fill', '#111');
+      svg.append(t);
+    }
   }
 
   // A chart panel redrawn on resize and on timeframe changes.
@@ -167,8 +175,8 @@
     $('#supply-legend').replaceChildren(legendItem('#111', false, 'Actual renewables'), shadeItem());
     const p = panel($('#supply-chart'), $('#supply-status'), () => {
       const series = selected().map((k) => { const [, , color] = RENEWABLES.find(([m]) => m === k); return { map: maps[k], color, dashed: k === BENCHMARK }; });
-      drawChart($('#supply-chart'), [...series, { map: actual, color: '#111', actual: true }], { factor: 1000, unit: 'GW', zero: true });
-      $('#supply-note').textContent = `SOLAR + WIND + BIOMASS & HYDRO · ACTUALS FROM SMARD, TO ${stamp(Date.parse(sup.actual_end)).toUpperCase()} (PUBLISHED WITH ABOUT 2 DAYS' DELAY)`;
+      drawChart($('#supply-chart'), [...series, { map: actual, color: '#111', actual: true }], { factor: 1000, unit: 'GW', zero: true, title: 'RENEWABLES ONLY' });
+      $('#supply-note').textContent = `EXCLUDES FOSSIL PLANTS, STORAGE AND IMPORTS · ACTUALS FROM SMARD, TO ${stamp(Date.parse(sup.actual_end)).toUpperCase()} (PUBLISHED WITH ABOUT 2 DAYS' DELAY)`;
     });
     const selected = modelChoices($('#supply-model-choices'), models, SHOWN.supply, () => p.draw());
   }
