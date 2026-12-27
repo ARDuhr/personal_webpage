@@ -1,9 +1,11 @@
-// Supply page: supply curve (merit order) at a chosen moment, and renewable supply
-// (solar + wind + biomass & hydro) actuals vs. the forecasts ticked in the table.
-// Generation data: SMARD (DE-LU). Capacities and costs of dispatchable plants are
-// illustrative assumptions, so the implied price is illustrative too.
+// Supply page: supply curve at a chosen moment, and renewable supply (solar + wind +
+// biomass & hydro) actuals vs. the forecasts ticked in the table. Generation data:
+// SMARD (DE-LU). The supply curve is the one the price page uses: price vs residual
+// load (demand − wind − solar), fitted on recent market data (price.json). At a given
+// moment, that moment's wind and solar come first at zero cost and shift the rest
+// of the market's curve to the right; demand crosses it at the implied price.
 (() => {
-  const DATA_URLS = ['data/supply.json', 'data/demand.json'];
+  const DATA_URLS = ['data/supply.json', 'data/demand.json', 'data/price.json'];
   const HOUR = 3600e3, DAY = 24 * HOUR, STEP = 15 * 60e3;
   const ns = 'http://www.w3.org/2000/svg';
 
@@ -21,23 +23,14 @@
   const PERSISTENCE = 'persistence_1d';
   const RES = ['solar', 'wind', 'bio_hydro'];
 
-  // Supply curve blocks.
-  const CAT = {
-    solar: ['Solar', '#eda100'], wind: ['Wind', '#2a78d6'], bio_hydro: ['Biomass & hydro', '#1baf7a'],
-    lignite: ['Lignite', '#a0612a'], hard_coal: ['Hard coal', '#6250d6'], gas: ['Gas', '#d95926'],
-    net_imports: ['Net imports', '#008300'], other: ['Other & storage', '#e87ba4'],
-  };
-  const RES_COST = { solar: 0, wind: 0, bio_hydro: 12 }; // EUR/MWh
-  const THERMAL = [ // illustrative available capacity (GW) and short-run cost (EUR/MWh)
-    { key: 'lignite', gw: 8, cost: 78 }, { key: 'lignite', gw: 6, cost: 92 },
-    { key: 'gas', gw: 10, cost: 88 }, { key: 'gas', gw: 8, cost: 102 }, { key: 'gas', gw: 7, cost: 140 },
-    { key: 'hard_coal', gw: 5, cost: 96 }, { key: 'hard_coal', gw: 5, cost: 112 },
-    { key: 'net_imports', gw: 12, cost: 108 },
-    { key: 'other', gw: 5, cost: 130 }, { key: 'other', gw: 3, cost: 185 },
-  ];
+  const SOLAR = '#eda100', WIND = '#2a78d6';
   // Demand for the curve: the actual, else the best available demand forecast.
   const DEMAND_ORDER = ['level_seasonality_trend_weather_ext_holidays', 'level_seasonality_trend_weather_holidays',
     'level_seasonality_trend_weather', 'level_seasonality_trend', 'smard_day_ahead'];
+  const DEMAND_LABELS = {
+    level_seasonality_trend_weather_ext_holidays: 'LST + EXT. WEATHER + HOLIDAYS', level_seasonality_trend_weather_holidays: 'LST + WEATHER + HOLIDAYS',
+    level_seasonality_trend_weather: 'LST + WEATHER', level_seasonality_trend: 'LEVEL SEASONALITY TREND', smard_day_ahead: 'SMARD DAY-AHEAD',
+  };
 
   const $ = (sel) => document.querySelector(sel);
   const curve = {
@@ -64,6 +57,8 @@
   let models = [];     // { key, label, color, dashed, total, cats, first, last, selected, stats }
   let demand;          // { start, values, end, forecast: Map, forecastLabel }
   let days = 2;
+  let curves = [], curveWindow = 28, curveLag = 2; // fitted supply curves (price.json)
+  let actualPrice = new Map();                       // day-ahead price (EUR/MWh) by time
   let backtest = null;  // precomputed backtest accuracy from the export
   let scoreMode = 'live';
   let moment;          // UTC ms of the supply-curve moment
@@ -97,7 +92,10 @@
     return map;
   };
 
-  function prepare(sup, data) {
+  function prepare(sup, data, pr) {
+    curves = (pr?.curves || []).map((c) => ({ from: Date.parse(c.from), x: c.x, y: c.y })).sort((a, b) => a.from - b.from);
+    curveWindow = pr?.curve_window_days || 28; curveLag = pr?.curve_lag_days || 2;
+    actualPrice = blockMap(pr?.price);
     const res = sup.res || {};
     backtest = sup.backtest || null;
     grid = { start: Date.parse(sup.start), n: (res.actual_mw || []).length, actualEnd: Date.parse(sup.actual_end) };
@@ -133,8 +131,9 @@
     const values = toArray(d.values_mw);
     let last = values.length - 1;
     while (last > 0 && Number.isNaN(values[last])) last -= 1;
-    const forecastKey = DEMAND_ORDER.find((k) => data.forecasts?.[k]?.length) || Object.keys(data.forecasts || {})[0];
+    const forecastKey = DEMAND_ORDER.find((k) => data.forecasts?.[k]?.values_mw?.length) || Object.keys(data.forecasts || {})[0];
     demand = {
+      forecastLabel: DEMAND_LABELS[forecastKey] || String(forecastKey).replaceAll('_', ' ').toUpperCase(),
       start: Date.parse(d.start), values, end: Date.parse(d.start) + last * STEP,
       forecast: blockMap(data.forecasts?.[forecastKey]),
     };
@@ -345,6 +344,21 @@
     return f == null ? null : { value: f, forecast: true };
   }
 
+  function curveAt(t) {
+    let best = curves[0];
+    curves.forEach((c) => { if (c.from <= t) best = c; });
+    return best;
+  }
+  function priceOn(c, gw) { // linear between breakpoints, flat beyond the ends
+    const { x, y } = c;
+    if (gw <= x[0]) return y[0];
+    if (gw >= x.at(-1)) return y.at(-1);
+    let i = 1;
+    while (x[i] < gw) i += 1;
+    return y[i - 1] + ((gw - x[i - 1]) / (x[i] - x[i - 1])) * (y[i] - y[i - 1]);
+  }
+  const niceStep = (span) => [25, 50, 100, 200, 250, 500].find((v) => span / v <= 6) || 1000;
+
   function drawCurve() {
     const { w, h } = size(curve);
     if (w < 80 || h < 80) return;
@@ -359,20 +373,31 @@
     const isPast = moment <= grid.actualEnd && ren?.source === 'ACTUAL';
     momentReadout.textContent = `${fmt(moment)} UTC · ${isPast ? 'ACTUAL' : 'FORECAST'}`;
     momentLabel.textContent = fmt(moment);
+    const c = curves.length ? curveAt(moment) : null;
+    if (!c || !ren) {
+      curve.status.textContent = !c ? 'No supply curve yet' : 'No renewables data for this moment — tick a forecast';
+      curve.status.classList.remove('is-hidden');
+      return;
+    }
     curve.status.classList.add('is-hidden');
 
-    const blocks = [
-      ...(ren ? RES.map((key, k) => ({ key, gw: ren.values[k] / 1000, cost: RES_COST[key] })) : []),
-      ...THERMAL,
-    ].filter((b) => b.gw > 0.05).sort((a, b) => a.cost - b.cost);
-    const total = blocks.reduce((a, b) => a + b.gw, 0);
+    const solar = ren.values[0] / 1000, wind = ren.values[1] / 1000, ws = solar + wind;
+    const demandGw = dem ? dem.value / 1000 : null;
+    const priceAt = (gw) => priceOn(c, gw - ws); // the rest of the market starts after wind & solar
+    const price = demandGw == null ? null : priceAt(demandGw);
     const pad = { l: 46, r: 12, t: 14, b: 28 };
     const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
-    const maxX = Math.ceil(Math.max(total, (dem?.value ?? 0) / 1000) / 20) * 20, maxY = 200;
+    const maxX = Math.min(Math.ceil((ws + c.x.at(-1)) / 10) * 10, Math.ceil(Math.max((demandGw ?? 0) + 20, ws + 15, 60) / 10) * 10);
+    const samples = [];
+    for (let i = 0; i <= 200; i += 1) { const g = (i / 200) * maxX; samples.push([g, priceAt(g)]); }
+    const lo = Math.min(0, ...samples.map((p) => p[1]));
+    const hi = Math.max(150, (price ?? 0) * 1.5);
+    const step = niceStep(hi - lo);
+    const yMin = Math.floor(lo / step) * step, yMax = Math.ceil(hi / step) * step;
     const x = (v) => pad.l + (v / maxX) * pw;
-    const y = (v) => pad.t + (1 - v / maxY) * ph;
-    for (let v = 0; v <= maxY; v += 50) {
-      svg.append(el('line', { x1: pad.l, x2: pad.l + pw, y1: y(v), y2: y(v), stroke: '#d2d2ce' }));
+    const y = (v) => pad.t + (1 - (Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
+    for (let v = yMin; v <= yMax; v += step) {
+      svg.append(el('line', { x1: pad.l, x2: pad.l + pw, y1: y(v), y2: y(v), stroke: v === 0 ? '#9a9a96' : '#d2d2ce' }));
       svg.append(text(pad.l - 7, y(v) + 3, `${v} €`, { 'text-anchor': 'end' }));
     }
     const xStep = pw / (maxX / 10) < 30 ? 20 : 10;
@@ -381,49 +406,74 @@
       if (v < maxX && x(maxX) - x(v) < 44) continue; // keep clear of the end label
       svg.append(text(x(v), h - 9, v === maxX ? `${v} GW` : `${v}`, { 'text-anchor': v === maxX ? 'end' : 'middle' }));
     }
-    if (!ren) {
-      svg.append(text(pad.l + pw / 2, pad.t + ph / 2, 'NO RENEWABLES DATA FOR THIS MOMENT — TICK A FORECAST', { 'text-anchor': 'middle' }));
-    }
 
-    const demandGw = dem ? dem.value / 1000 : null;
-    let cum = 0, price = null;
-    blocks.forEach((b) => {
-      const x0 = x(cum), x1 = x(cum + b.gw), top = y(b.cost), base = y(0);
-      const hgt = Math.max(base - top, 3);
-      const r = el('rect', {
-        x: x0, y: base - hgt, width: Math.max(x1 - x0 - 1.5, 1), height: hgt, fill: CAT[b.key][1], rx: 1.5,
-        'fill-opacity': RES.includes(b.key) && !isPast ? 0.6 : 0.92,
-      });
+    // Wind and solar: zero marginal cost, first in the merit order.
+    const base = y(0);
+    [[0, solar, SOLAR, 'Solar'], [solar, ws, WIND, 'Wind']].forEach(([a, b, color, name]) => {
+      if (b - a < 0.05) return;
+      const r = el('rect', { x: x(a), y: base - 6, width: Math.max(x(b) - x(a) - 1, 1), height: 6, fill: color, 'fill-opacity': isPast ? 0.92 : 0.6, rx: 1 });
       r.addEventListener('pointermove', (event) => {
-        curve.tip.innerHTML = `<div class="tip-head">${CAT[b.key][0].toUpperCase()}</div>`
-          + `<div class="tip-row">Capacity<b>${b.gw.toFixed(1)} GW</b></div><div class="tip-row">Cost<b>${b.cost} €/MWh</b></div>`
-          + `<div class="tip-foot">${RES.includes(b.key) ? (isPast ? 'ACTUAL GENERATION' : `FORECAST: ${ren.source}`) : 'ILLUSTRATIVE'}</div>`;
+        curve.tip.innerHTML = `<div class="tip-head">${name.toUpperCase()}</div><div class="tip-row">Output<b>${(b - a).toFixed(1)} GW</b></div><div class="tip-foot">${isPast ? 'ACTUAL' : `FORECAST: ${ren.source}`} · ZERO MARGINAL COST</div>`;
         placeTip(curve, event);
       });
       r.addEventListener('pointerleave', () => { curve.tip.hidden = true; });
       svg.append(r);
-      if (price == null && demandGw != null && cum + b.gw >= demandGw) price = b.cost;
-      cum += b.gw;
     });
+    // The rest of the market: the fitted curve, shifted right by wind & solar. Dashed where
+    // it is extended beyond the residual loads seen in its fitting window (flat).
+    const line = samples.map(([g, p], i) => `${i ? 'L' : 'M'}${x(g).toFixed(1)},${y(p).toFixed(1)}`).join('');
+    svg.append(el('path', { d: `${line}L${x(maxX).toFixed(1)},${base.toFixed(1)}L${x(0).toFixed(1)},${base.toFixed(1)}Z`, fill: '#6b6b68', 'fill-opacity': 0.1, stroke: 'none' }));
+    const seen = (g) => g - ws >= c.x[0] && g - ws <= c.x.at(-1);
+    let segment = [], inside = null;
+    const flush = () => {
+      if (segment.length > 1) {
+        svg.append(el('path', {
+          d: segment.map(([g, p], i) => `${i ? 'L' : 'M'}${x(g).toFixed(1)},${y(p).toFixed(1)}`).join(''),
+          fill: 'none', stroke: '#111', 'stroke-width': inside ? 2 : 1.2, 'stroke-dasharray': inside ? 'none' : '4 4', 'stroke-linejoin': 'round',
+        }));
+      }
+    };
+    samples.forEach((pt) => {
+      const now = seen(pt[0]);
+      if (inside !== null && now !== inside) { segment.push(pt); flush(); segment = [pt]; } else segment.push(pt);
+      inside = now;
+    });
+    flush();
+    if (ws > 0.05) svg.append(el('line', { x1: x(ws), x2: x(ws), y1: pad.t, y2: pad.t + ph, stroke: WIND, 'stroke-dasharray': '2 3' }));
     svg.append(el('rect', { x: pad.l, y: pad.t, width: pw, height: ph, fill: 'none', stroke: '#b8b8b4', 'pointer-events': 'none' }));
     if (demandGw != null) {
       svg.append(el('line', { x1: x(demandGw), x2: x(demandGw), y1: pad.t, y2: pad.t + ph, stroke: '#111', 'stroke-width': 2, 'stroke-dasharray': dem.forecast ? '5 4' : 'none', 'pointer-events': 'none' }));
       const right = x(demandGw) > pad.l + pw * 0.6;
       svg.append(text(x(demandGw) + (right ? -6 : 6), pad.t + 12, `DEMAND ${demandGw.toFixed(1)} GW${dem.forecast ? ' (FC)' : ''}`, { fill: '#111', 'text-anchor': right ? 'end' : 'start' }));
-      if (price != null) {
-        svg.append(el('line', { x1: pad.l, x2: x(demandGw), y1: y(price), y2: y(price), stroke: '#111', 'stroke-dasharray': '2 3', 'pointer-events': 'none' }));
-        svg.append(el('circle', { cx: x(demandGw), cy: y(price), r: 4.5, fill: '#111', stroke: '#fafaf8', 'stroke-width': 2 }));
-        svg.append(text(pad.l + 6, y(price) - 6, `≈ ${price} €/MWh`, { fill: '#111' }));
-      } else if (ren) {
-        svg.append(text(pad.l + 6, pad.t + 12, 'DEMAND ABOVE ILLUSTRATIVE CAPACITY', { fill: '#111' }));
+      svg.append(el('line', { x1: pad.l, x2: x(demandGw), y1: y(price), y2: y(price), stroke: '#111', 'stroke-dasharray': '2 3', 'pointer-events': 'none' }));
+      svg.append(el('circle', { cx: x(demandGw), cy: y(price), r: 4.5, fill: '#111', stroke: '#fafaf8', 'stroke-width': 2, 'pointer-events': 'none' }));
+      svg.append(text(pad.l + 6, y(price) - 6, `≈ ${price.toFixed(0)} €/MWh`, { fill: '#111' }));
+      const known = actualPrice.get(moment);
+      if (known != null) {
+        svg.append(el('circle', { cx: x(demandGw), cy: y(known), r: 6, fill: 'none', stroke: '#111', 'stroke-width': 2, 'pointer-events': 'none' }));
+        const below = y(known) > y(price);
+        svg.append(text(x(demandGw) + 9, y(known) + (below ? 12 : -6), `ACTUAL ${known.toFixed(0)} €`, { fill: '#111' }));
       }
     }
+    // Hover anywhere above the bars: price on the curve at that total supply.
+    const hit = el('rect', { x: pad.l, y: pad.t, width: pw, height: base - 8 - pad.t, fill: 'transparent' });
+    svg.append(hit);
+    hit.addEventListener('pointermove', (event) => {
+      const box = svg.getBoundingClientRect();
+      const g = (((event.clientX - box.left) * (w / box.width) - pad.l) / pw) * maxX;
+      curve.tip.innerHTML = `<div class="tip-head">SUPPLY ${g.toFixed(1)} GW</div><div class="tip-row">Price on the curve<b>${priceAt(g).toFixed(1)} €</b></div>`
+        + `<div class="tip-row">Wind & solar<b>${ws.toFixed(1)} GW</b></div><div class="tip-foot">€/MWH · RESIDUAL LOAD ${(g - ws).toFixed(1)} GW</div>`;
+      placeTip(curve, event);
+    });
+    hit.addEventListener('pointerleave', () => { curve.tip.hidden = true; });
 
-    const present = new Set(blocks.map((b) => b.key));
-    curveLegend.innerHTML = Object.entries(CAT).filter(([k]) => present.has(k))
-      .map(([, [name, color]]) => `<span class="legend-item"><span class="swatch" style="background:${color}"></span>${name}</span>`).join('')
+    curveLegend.innerHTML = `<span class="legend-item"><span class="swatch" style="background:${SOLAR}"></span>Solar</span>`
+      + `<span class="legend-item"><span class="swatch" style="background:${WIND}"></span>Wind</span>`
+      + '<span class="legend-item"><span class="legend-line" style="--line:#111"></span>Rest of the market (fitted curve; dashed = extended)</span>'
+      + '<span class="legend-item"><span class="swatch" style="border:2px solid #111;border-radius:50%;width:8px;height:8px"></span>Actual price</span>'
       + `<span class="legend-item"><span class="legend-line" style="--line:#111"></span>Demand${dem?.forecast ? ' (forecast, dashed)' : ''}</span>`;
-    curveNote.textContent = `RENEWABLES: ${ren ? ren.source : '—'} · COAL, GAS, IMPORTS & OTHER: ILLUSTRATIVE CAPACITIES & COSTS, SO THE PRICE IS ILLUSTRATIVE TOO`;
+    const fitEnd = c.from - curveLag * DAY;
+    curveNote.textContent = `CURVE FITTED ON PRICES VS RESIDUAL LOAD, ${fmt(fitEnd - curveWindow * DAY, false)} – ${fmt(fitEnd - STEP, false)} (SAME AS THE PRICE PAGE), SHIFTED RIGHT BY WIND & SOLAR · RENEWABLES: ${ren.source} · DEMAND: ${dem ? (dem.forecast ? `FORECAST (${demand.forecastLabel})` : 'ACTUAL') : '—'}`;
   }
 
   function drawAll() {
@@ -453,9 +503,9 @@
 
   Promise.all(DATA_URLS.map((url) => fetch(url, { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(`Could not load data (${r.status})`); return r.json(); })))
-    .then(([sup, data]) => {
+    .then(([sup, data, pr]) => {
       if (!sup.res?.actual_mw?.length) throw new Error('The data contains no supply data.');
-      prepare(sup, data);
+      prepare(sup, data, pr);
       momentSlider.max = grid.n - 1;
       setMoment(moment);
       buildTable();
